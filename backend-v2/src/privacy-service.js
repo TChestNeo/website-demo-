@@ -10,6 +10,7 @@
 
 const crypto = require('crypto');
 const { createDraftStorage } = require('./fc-draft-storage');
+const { eraseAccountRows } = require('./privacy-erasure-rows');
 
 const RETENTION_RISK_MS = 2 * 365 * 24 * 3600 * 1000;
 const RETENTION_RISK7_MS = 7 * 365 * 24 * 3600 * 1000;
@@ -41,16 +42,33 @@ function classifyPolicy(db, userId) {
   return 'none';
 }
 
-// 事务式擦除单用户。返回 { policy, steps }。幂等：调用方以 account_deletions.status 先行认领。
-function eraseUser(db, cfg, user) {
-  const nowIso = new Date().toISOString();
-  const policy = classifyPolicy(db, user.id);
+const POLICIES = ['none', 'billing', 'risk', 'risk7'];
+
+function minimizedTaxMeta(value) {
+  let source;
+  try { source = JSON.parse(value); } catch { return null; }
+  if (!source || typeof source !== 'object' || Array.isArray(source)) return null;
+  const clean = {};
+  for (const key of ['tax_amount', 'taxAmount', 'tax_amount_micro', 'taxAmountMicro', 'taxRate', 'tax_rate']) {
+    if (typeof source[key] === 'number' && Number.isFinite(source[key])) clean[key] = source[key];
+  }
+  for (const key of ['taxCountry', 'tax_country', 'country']) {
+    if (typeof source[key] === 'string' && /^[A-Z]{2}$/.test(source[key])) clean[key] = source[key];
+  }
+  return Object.keys(clean).length ? JSON.stringify(clean) : null;
+}
+
+// The job owns the write transaction and completes its ledger within the same commit.
+function eraseUser(db, cfg, user, { deletion, now = Date.now() } = {}) {
+  if (!db.inTransaction || deletion?.user_id !== user.id) throw new Error('erasure transaction and owner required');
+  const nowIso = new Date(now).toISOString();
+  const policy = POLICIES[Math.max(POLICIES.indexOf(deletion.policy), POLICIES.indexOf(classifyPolicy(db, user.id)))];
   const hash = userHash(user.id, cfg);
   const steps = [];
   const log = (step, detail) => {
-    db.prepare('INSERT INTO erasure_audit (id, user_hash, policy, started_at, step, result, detail, operator, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    db.prepare('INSERT INTO erasure_audit (id, user_hash, policy, started_at, completed_at, step, result, detail, operator, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run('ERA-' + String(db.prepare('SELECT COALESCE(MAX(seq),0)+1 AS n FROM erasure_audit').get().n).padStart(6, '0'),
-        hash, policy, nowIso, step, 'ok', detail || null, 'cron', nowIso);
+        hash, policy, nowIso, nowIso, step, 'ok', detail || null, 'cron', nowIso);
     steps.push(step);
   };
 
@@ -65,7 +83,7 @@ function eraseUser(db, cfg, user) {
         .run('RSK-' + String(db.prepare('SELECT COALESCE(MAX(seq),0)+1 AS n FROM risk_records').get().n).padStart(6, '0'),
           hash, d.action === 'ban' ? 'security_incident' : 'violation',
           String(d.action || 'violation'), d.created_at || nowIso,
-          null, null, new Date(Date.now() + retainsMs).toISOString(), nowIso);
+          null, null, new Date(now + retainsMs).toISOString(), nowIso);
       inserted++;
     }
     // 严重事件（banned/欺诈/拒付）单独一行
@@ -75,63 +93,30 @@ function eraseUser(db, cfg, user) {
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
         .run('RSK-' + String(db.prepare('SELECT COALESCE(MAX(seq),0)+1 AS n FROM risk_records').get().n).padStart(6, '0'),
           hash, 'security_incident', 'account_erasure_severe', nowIso, null, null,
-          new Date(Date.now() + retainsMs).toISOString(), nowIso);
+          new Date(now + retainsMs).toISOString(), nowIso);
       inserted++;
     }
-    log('risk_retained', 'rows=' + inserted + ';retains_until=' + new Date(Date.now() + retainsMs).toISOString());
+    log('risk_retained', 'rows=' + inserted + ';retains_until=' + new Date(now + retainsMs).toISOString());
   }
   if (policy === 'billing' || policy === 'risk' || policy === 'risk7') {
     const payRows = db.prepare("SELECT * FROM payments WHERE user_id = ? AND status IN ('paid','refunded','partial_refunded') ORDER BY seq ASC").all(user.id);
     let kept = 0;
     for (const p of payRows) {
       const blmId = 'BLM-' + String(db.prepare('SELECT COALESCE(MAX(seq),0)+1 AS n FROM billing_ledger_min').get().n).padStart(6, '0');
-      const taxMeta = p.tax_meta && String(p.tax_meta).indexOf('@') < 0 && String(p.tax_meta).indexOf('http') < 0 ? String(p.tax_meta) : null;
+      const taxMeta = minimizedTaxMeta(p.tax_meta);
       db.prepare(`INSERT INTO billing_ledger_min (id, txn_id, amount_micro, currency, occurred_at, plan_key, months, refund_status, dispute_status, tax_meta, retains_until, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
         .run(blmId, p.id, p.amount_micro || 0, p.currency || 'myr', p.created_at || nowIso,
           p.tier_key || null, p.months || null,
           p.status === 'refunded' ? 'refunded' : (p.status === 'partial_refunded' ? 'partial_refunded' : 'none'),
-          'none', taxMeta, new Date(Date.now() + RETENTION_BILLING_MS).toISOString(), nowIso);
+          'none', taxMeta, new Date(now + RETENTION_BILLING_MS).toISOString(), nowIso);
       kept++;
     }
     log('billing_retained', 'rows=' + kept);
   }
 
-  // 2) 内容表擦除：凡带 user_id 列的表按行删；作者内容（author/owner 列）同删
-  const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all().map(r => r.name);
-  const colCache = {};
-  const colsOf = (table) => {
-    if (colCache[table]) return colCache[table];
-    colCache[table] = db.prepare(`PRAGMA table_info(${table})`).all().map(c => c.name);
-    return colCache[table];
-  };
-  let deletedRows = 0;
-  for (const table of tables) {
-    const cols = colsOf(table);
-    const idCols = cols.filter(c => ['user_id', 'author_id', 'owner_id', 'sender_id', 'recipient_id', 'reporter_id', 'from_id', 'to_id'].includes(c));
-    if (!idCols.length) continue;
-    for (const col of idCols) {
-      const n = db.prepare(`DELETE FROM ${table} WHERE ${col} = ?`).run(user.id).changes;
-      if (n > 0) deletedRows += n;
-    }
-  }
-  // 订阅账本 + 待关联发票（customer 关联，避免续费关联复活）
-  db.prepare('DELETE FROM subscriptions WHERE user_id = ?').run(user.id);
-  db.prepare('DELETE FROM stripe_pending_invoices WHERE subscription_id IN (SELECT stripe_subscription_id FROM subscriptions) ').run();
-  db.prepare("DELETE FROM stripe_pending_invoices WHERE customer_id = ?").run((user.stripe_customer_id || ''));
-  // 支付行（身份关联部分必须移除；摘要已入 billing_ledger_min）
-  db.prepare('DELETE FROM refunds WHERE payment_id IN (SELECT id FROM payments WHERE user_id = ?)').run(user.id);
-  db.prepare('DELETE FROM payments WHERE user_id = ?').run(user.id);
-  // 会话/验证码/偏好随用户行删除
-  db.prepare("DELETE FROM conversation_members WHERE actor_type = 'user' AND actor_id = ?").run(user.id);
-  db.prepare('DELETE FROM user_exports WHERE user_id = ?').run(user.id);
-  db.prepare('DELETE FROM users WHERE id = ?').run(user.id);
+  const deletedRows = eraseAccountRows(db, user);
   log('content_erased', 'rows=' + deletedRows);
-
-  // 3) 台账/审计落库
-  db.prepare("UPDATE account_deletions SET status = 'erased', completed_at = ?, updated_at = ? WHERE user_id = ? AND status IN ('erasing','pending')")
-    .run(nowIso, nowIso, user.id);
-  db.prepare("UPDATE erasure_audit SET completed_at = ? WHERE user_hash = ? AND completed_at IS NULL").run(nowIso, hash);
   return { policy, steps };
 }
 
@@ -143,36 +128,25 @@ function purgeRetentions(db) {
   return { risk: r1, billing: r2 };
 }
 
-// 删除执行入口：领取到期账户 → 擦除。返回 { erased, skipped }（幂等、可重复调用）
 function runErasures(db, cfg, opts) {
-  const nowIso = new Date().toISOString();
-  const cutoff = new Date(Date.now() - RESTORE_WINDOW_MS).toISOString();
-  const due = db.prepare("SELECT * FROM users WHERE status = 'delete_pending' AND delete_requested_at IS NOT NULL AND delete_requested_at < ? LIMIT 20")
-    .all(cutoff);
-  let erased = 0;
-  for (const user of due) {
-    // 认领（防并发/重复执行）
-    const claimed = db.prepare("UPDATE account_deletions SET status = 'erasing', updated_at = ? WHERE user_id = ? AND status = 'pending'")
-      .run(nowIso, user.id).changes;
-    if (!claimed && !db.prepare("SELECT 1 FROM account_deletions WHERE user_id = ?").get(user.id)) {
-      // 旧流程删除请求无台账行：补建并认领（政策按当前事实重判）
-      db.prepare(`INSERT INTO account_deletions (id, user_id, requested_at, restore_by, policy, policy_reason, status, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, 'erasing', ?, ?)`)
-        .run('DEL-' + String(db.prepare('SELECT COALESCE(MAX(seq),0)+1 AS n FROM account_deletions').get().n).padStart(6, '0'),
-          user.id, user.delete_requested_at, new Date(new Date(user.delete_requested_at).getTime() + RESTORE_WINDOW_MS).toISOString(),
-          classifyPolicy(db, user.id), 'backfilled', nowIso, nowIso);
-    }
-    try {
-      eraseUser(db, cfg, user);
-      erased++;
-    } catch (err) {
-      db.prepare("UPDATE account_deletions SET status = 'failed', updated_at = ? WHERE user_id = ?").run(nowIso, user.id);
-      db.prepare("UPDATE users SET status = 'active', updated_at = ? WHERE id = ? AND status = 'delete_pending'").run(nowIso, user.id);
-      console.error('[privacy:erase]', user.id, err);
-      throw err; // job 层捕获并告警
-    }
-  }
-  return { erased, skipped: due.length - erased };
+  return require('./privacy-erasure-jobs').runErasures(db, cfg, opts);
+}
+
+function restorePendingAccount(db, userId, now = Date.now()) {
+  const timestamp = new Date(now).toISOString();
+  return db.transaction(() => {
+    const user = db.prepare('SELECT status,delete_requested_at FROM users WHERE id = ?').get(userId);
+    const requested = Date.parse(user?.delete_requested_at);
+    if (user?.status !== 'delete_pending' || !Number.isFinite(requested) || now >= requested + RESTORE_WINDOW_MS) return false;
+    const deletion = db.prepare('SELECT seq,status,restore_by FROM account_deletions WHERE user_id = ? ORDER BY seq DESC LIMIT 1').get(userId);
+    if (deletion && (deletion.status !== 'pending' || !(Date.parse(deletion.restore_by) > now))) return false;
+    const changed = db.prepare("UPDATE users SET status = 'active', delete_requested_at = NULL, updated_at = ? WHERE id = ? AND status = 'delete_pending'")
+      .run(timestamp, userId).changes;
+    if (!changed) return false;
+    if (deletion) db.prepare("UPDATE account_deletions SET status = 'restored', updated_at = ? WHERE user_id = ? AND status = 'pending'")
+      .run(timestamp, userId);
+    return true;
+  }).immediate();
 }
 
 // ── 数据导出构建 ──
@@ -229,4 +203,4 @@ function buildExportPayload(db, userId) {
   };
 }
 
-module.exports = { userHash, classifyPolicy, eraseUser, purgeRetentions, runErasures, buildExportPayload, RESTORE_WINDOW_MS, sha256 };
+module.exports = { userHash, classifyPolicy, eraseUser, purgeRetentions, runErasures, restorePendingAccount, buildExportPayload, RESTORE_WINDOW_MS, sha256 };

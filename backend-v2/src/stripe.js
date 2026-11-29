@@ -35,11 +35,11 @@ async function stripeCall(fetchImpl, cfg, method, path, form, requestOpts = {}) 
       body: method === 'GET' || method === 'HEAD' ? undefined : formEncode(form || {})
     });
   } catch (err) {
-    console.error('[stripe] fetch 失败:', err && err.message);
+    if (!requestOpts.quiet) console.error('[stripe] fetch 失败:', err && err.message);
     throw new HttpError('SERVICE_UNAVAILABLE', '支付服务暂时不可用');
   }
   if (!res.ok) {
-    console.error('[stripe]', method, path, '→', res.status, String(await res.text().catch(() => '')).slice(0, 300));
+    if (!requestOpts.quiet) console.error('[stripe]', method, path, '→', res.status, String(await res.text().catch(() => '')).slice(0, 300));
     throw new HttpError('SERVICE_UNAVAILABLE', '支付服务暂时不可用');
   }
   return res.json();

@@ -8,6 +8,7 @@
 const queue = require('./moderation/queue');
 const { runDailyBudgetAlert } = require('./budget-alert');
 const { createFinanceRuns, maybeRunFinanceDaily } = require('./finance/runs');
+const { runErasureJob } = require('./privacy-erasure-jobs');
 
 const SHIFT_HOURS_CST = [20, 0, 4];
 const SHIFT_WINDOW_MIN = 30;
@@ -35,6 +36,7 @@ function maybeRunDailyAlert(db, parts, nowIso = new Date().toISOString()) {
 function startCron(ctx) {
   const db = ctx.db;
   const financeRuns = createFinanceRuns(db, ctx.config, ctx.financePipeline);
+  let erasureRunning = false;
   const fire = (label, fn) => {
     (async () => {
       try { await fn(); } catch (err) { console.error(`[cron:${label}]`, err); }
@@ -61,10 +63,15 @@ function startCron(ctx) {
     for (const it of stale) fire('image_retry', () => queue.processImageItem(ctx, it));
     // 3) 预算日结告警（kv 防重入：先写后跑）
     if (maybeRunDailyAlert(db, parts)) fire('budget_alert', () => runDailyBudgetAlert(ctx));
-    // 4) 删号后悔期到期：delete_pending 超过 30 天 → deleted（真正删除；每 tick 清一次，幂等）
-    const deleteCutoff = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
-    db.prepare("UPDATE users SET status = 'deleted', updated_at = ? WHERE status = 'delete_pending' AND delete_requested_at IS NOT NULL AND delete_requested_at < ?")
-      .run(new Date().toISOString(), deleteCutoff);
+    // The same durable job handles expiry through either cron or the authenticated scheduler.
+    if (minute % 5 === 0 && !erasureRunning) {
+      erasureRunning = true;
+      fire('erasure', async () => {
+        try { await runErasureJob(db, ctx.config, { fetchImpl: ctx.moderation?.fetchImpl }); }
+        catch { console.error('[cron:erasure] scheduler_failed'); }
+        finally { erasureRunning = false; }
+      });
+    }
     if (maybeRunFinanceDaily(db, parts)) fire('finance_daily', () => financeRuns.daily());
   }, 60000);
 }

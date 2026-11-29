@@ -9,7 +9,8 @@ const crypto = require('crypto');
 const { HttpError, sendJson, readJson } = require('../../http');
 const queue = require('../../moderation/queue');
 const { runDailyBudgetAlert } = require('../../budget-alert');
-const { runErasures, purgeRetentions } = require('../../privacy-service');
+const { purgeRetentions } = require('../../privacy-service');
+const { runErasureJob, erasurePaused } = require('../../privacy-erasure-jobs');
 const { maybeRunDailyAlert, cstParts } = require('../../cron');
 
 const JOB_NAMES = ['daily', 'erasures', 'moderation', 'budget-alert', 'export-cleanup', 'retention-purge'];
@@ -57,9 +58,10 @@ function kvGuard(db, name, nowIso) {
 async function runJob(db, cfg, name, nowIso, ctx) {
   const out = { name, ran: false, detail: {} };
   if (name === 'erasures') {
+    if (erasurePaused(cfg)) { out.detail.paused = true; return out; }
     if (!kvGuard(db, name, nowIso)) return out;
     out.ran = true;
-    out.detail = runErasures(db, cfg);
+    out.detail = await runErasureJob(db, cfg, { fetchImpl: ctx.moderation?.fetchImpl });
     return out;
   }
   if (name === 'retention-purge') {
@@ -91,7 +93,7 @@ async function runJob(db, cfg, name, nowIso, ctx) {
     if (!kvGuard(db, name, nowIso)) return out;
     out.ran = true;
     out.detail = {
-      erasures: runErasures(db, cfg),
+      erasures: await runErasureJob(db, cfg, { fetchImpl: ctx.moderation?.fetchImpl }),
       retention: purgeRetentions(db),
       exports: db.prepare("UPDATE user_exports SET status = 'expired', updated_at = ? WHERE status = 'ready' AND expires_at < ?").run(nowIso, nowIso).changes,
       moderation: await queue.processTextBatch(ctx)

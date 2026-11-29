@@ -10,7 +10,7 @@ const crypto = require('crypto');
 const { HttpError, sendJson, readJson } = require('../../http');
 const { requireSession } = require('../../middleware/auth');
 const { insertWithId, pad6 } = require('../../ids');
-const { buildExportPayload, userHash } = require('../../privacy-service');
+const { buildExportPayload, restorePendingAccount } = require('../../privacy-service');
 const { audit } = require('../../audit');
 
 const BOOL_KEYS = ['profilePublic', 'presencePublic', 'countryPublic', 'analyticsOptOut'];
@@ -126,24 +126,16 @@ function register(router, ctx) {
   }));
 
   router.add('POST', '/api/me/delete/cancel', requireSession((req, res, c) => {
-    const nowIso = new Date().toISOString();
-    const del = db.prepare("SELECT * FROM account_deletions WHERE user_id = ? AND status = 'pending' ORDER BY seq DESC LIMIT 1").get(c.user.id);
-    if (!del) {
-      // 旧流程：直接按 users 行恢复
-      if (c.user.status !== 'delete_pending') throw new HttpError('NOT_FOUND', '当前没有待处理的删除请求');
-      db.prepare("UPDATE users SET status = 'active', delete_requested_at = NULL, updated_at = ? WHERE id = ? AND status = 'delete_pending'").run(nowIso, c.user.id);
+    db.transaction(() => {
+      if (!restorePendingAccount(db, c.user.id)) {
+        if (c.user.status !== 'delete_pending') throw new HttpError('NOT_FOUND', '当前没有待处理的删除请求');
+        throw new HttpError('GONE', '账号恢复期限已过');
+      }
       audit(db, req, ctx, {
-        actorType: 'system', actorId: c.user.id, action: 'account_delete_cancel',
-        targetType: 'user', targetId: c.user.id, prev: { status: 'delete_pending' }, next: { status: 'active' }
+        actorType: 'system', actorId: c.user.id, action: 'account_delete_cancel', targetType: 'user', targetId: c.user.id,
+        prev: { status: 'delete_pending' }, next: { status: 'active' }
       });
-      return sendJson(res, 200, { ok: true });
-    }
-    db.prepare("UPDATE account_deletions SET status = 'restored', updated_at = ? WHERE id = ?").run(nowIso, del.id);
-    db.prepare("UPDATE users SET status = 'active', delete_requested_at = NULL, updated_at = ? WHERE id = ? AND status = 'delete_pending'").run(nowIso, c.user.id);
-    audit(db, req, ctx, {
-      actorType: 'system', actorId: c.user.id, action: 'account_delete_cancel',
-      targetType: 'user', targetId: c.user.id, prev: { status: 'delete_pending' }, next: { status: 'active' }
-    });
+    }).immediate();
     sendJson(res, 200, { ok: true });
   }));
 

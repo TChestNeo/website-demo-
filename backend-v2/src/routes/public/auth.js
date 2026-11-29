@@ -378,8 +378,10 @@ function register(router, deps) {
         finish('verify_account_or_code_unavailable');
         throw new HttpError('ACCOUNT_BANNED', '账号已删除');
       } else if (user.status === 'delete_pending') {
-        db.prepare("UPDATE users SET status = 'active', delete_requested_at = NULL, updated_at = ? WHERE id = ?")
-          .run(new Date(now).toISOString(), user.id);
+        if (!require('../../privacy-service').restorePendingAccount(db, user.id, now)) {
+          finish('verify_account_or_code_unavailable');
+          throw new HttpError('ACCOUNT_BANNED', '账号恢复期限已过');
+        }
         user = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
         restored = true;
       }
@@ -642,32 +644,30 @@ function register(router, deps) {
         ctx.db.prepare('UPDATE email_codes SET attempts = attempts + 1 WHERE code_hash = ?').run(recent.code_hash);
       throw new HttpError('VALIDATION', '验证码无效或已过期');
     }
-    ctx.db.prepare('UPDATE email_codes SET consumed_at = ? WHERE code_hash = ?')
-      .run(new Date(now).toISOString(), row.code_hash);
-
-    ctx.db.prepare("UPDATE users SET status = 'delete_pending', delete_requested_at = ?, updated_at = ? WHERE id = ?")
-      .run(new Date(now).toISOString(), new Date(now).toISOString(), ctx.user.id);
-    ctx.db.prepare('DELETE FROM user_sessions WHERE user_id = ?').run(ctx.user.id);
-    // v0.2.59.62 删除台账：四类保留政策快照（到期执行器按此 + 到期时事实重判取更严）
-    const restoreBy = new Date(now + 30 * 24 * 3600 * 1000).toISOString();
-    const policy = (() => {
-      try { return require('../../privacy-service').classifyPolicy(ctx.db, ctx.user.id); } catch (e) { return 'none'; }
-    })();
-    ctx.db.prepare(`INSERT INTO account_deletions (id, user_id, requested_at, restore_by, policy, policy_reason, status, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)`)
-      .run('DEL-' + String(ctx.db.prepare('SELECT COALESCE(MAX(seq),0)+1 AS n FROM account_deletions').get().n).padStart(6, '0'),
-        ctx.user.id, new Date(now).toISOString(), restoreBy, policy,
-        'classified-at-request', new Date(now).toISOString(), new Date(now).toISOString());
-    // 账号删除审计（§5 公网关键变更）
-    audit(ctx.db, req, ctx, {
-      actorType: 'system',
-      actorId: ctx.user.id,
-      action: 'account_delete_request',
-      targetType: 'user',
-      targetId: ctx.user.id,
-      prev: { status: ctx.user.status },
-      next: { status: 'delete_pending', restoreBy, policy }
-    });
+    const { classifyPolicy, RESTORE_WINDOW_MS } = require('../../privacy-service');
+    const nowIso = new Date(now).toISOString();
+    const restoreBy = new Date(now + RESTORE_WINDOW_MS).toISOString();
+    const policy = ctx.db.transaction(() => {
+      const consumed = ctx.db.prepare(`UPDATE email_codes SET consumed_at = ?
+        WHERE code_hash = ? AND email = ? AND actor_type = 'user' AND purpose = 'delete_confirm'
+          AND consumed_at IS NULL AND expires_at > ? AND attempts < ?`)
+        .run(nowIso, row.code_hash, ctx.user.email, nowIso, CODE_ATTEMPTS_MAX).changes;
+      if (!consumed) throw new HttpError('VALIDATION', '验证码无效或已过期');
+      const changed = ctx.db.prepare(`UPDATE users SET status='delete_pending', delete_requested_at=?, updated_at=?
+        WHERE id=? AND status='active'`).run(nowIso, nowIso, ctx.user.id).changes;
+      if (!changed) throw new HttpError('CONFLICT', '账号已有待处理操作');
+      ctx.db.prepare('DELETE FROM user_sessions WHERE user_id = ?').run(ctx.user.id);
+      const policy = classifyPolicy(ctx.db, ctx.user.id);
+      ctx.db.prepare(`INSERT INTO account_deletions (id,user_id,requested_at,restore_by,policy,policy_reason,status,created_at,updated_at)
+        VALUES (?,?,?,?,?,'classified-at-request','pending',?,?)`)
+        .run('DEL-' + String(ctx.db.prepare('SELECT COALESCE(MAX(seq),0)+1 AS n FROM account_deletions').get().n).padStart(6, '0'),
+          ctx.user.id, nowIso, restoreBy, policy, nowIso, nowIso);
+      audit(ctx.db, req, ctx, {
+        actorType: 'system', actorId: ctx.user.id, action: 'account_delete_request', targetType: 'user', targetId: ctx.user.id,
+        prev: { status: ctx.user.status }, next: { status: 'delete_pending', restoreBy, policy }
+      });
+      return policy;
+    }).immediate();
     res.setHeader('Set-Cookie', sessionCookie('', ctx.config, 0));
     sendJson(res, 200, { ok: true, restoreBy, policy });
   }));

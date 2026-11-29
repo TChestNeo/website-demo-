@@ -114,8 +114,9 @@ function register(router, { db, config, limiter, mailer, fetchImpl }) {
   function issueSession(req, res, user) {
     if (user.status === 'banned' || user.status === 'deleted') throw new HttpError('ACCOUNT_BANNED', 'Account unavailable');
     if (user.status === 'delete_pending') {
-      db.prepare("UPDATE users SET status='active', delete_requested_at=NULL, updated_at=? WHERE id=?")
-        .run(new Date().toISOString(), user.id);
+      if (!require('../../privacy-service').restorePendingAccount(db, user.id)) {
+        throw new HttpError('ACCOUNT_BANNED', 'Account unavailable');
+      }
       user = db.prepare('SELECT * FROM users WHERE id=?').get(user.id);
     }
     user = enforceTierExpiry(db, config, user);

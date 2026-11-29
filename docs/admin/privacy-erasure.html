@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>账户擦除 · SlatiControl</title>
+  <script src="/admin/assets/theme-init.js"></script>
+  <link rel="stylesheet" href="/admin/assets/admin.css?v=0154">
+  <script src="/admin/assets/privacy-erasure.js" defer></script>
+</head>
+<body>
+  <main class="cr-content">
+    <div class="cr-page">
+      <p><a href="./#/audit">返回审计日志</a></p>
+      <h1 class="cr-page-title">账户擦除</h1>
+      <p id="erasure-status" role="status" aria-live="polite"></p>
+      <div class="cr-matrix-scroll" id="erasure-results" hidden>
+        <table class="cr-table" aria-label="账户擦除任务">
+          <thead><tr><th>请求编号</th><th>状态</th><th>阶段</th><th>尝试次数</th><th>原因</th><th>下次重试</th><th>更新时间</th><th>操作</th></tr></thead>
+          <tbody id="erasure-jobs"></tbody>
+        </table>
+      </div>
+      <button class="cr-btn" id="erasure-refresh" type="button">刷新</button>
+      <button class="cr-btn" id="erasure-next" type="button" hidden>较早任务</button>
+    </div>
+  </main>
+</body>
+</html>

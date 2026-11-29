@@ -5,10 +5,11 @@
 // 脱敏：ip 按角色掩码；reason 原文保留（审计理由非秘密）；prev/next 摘要原样（不含密码/令牌——
 // 写入方已有脱敏约定）；响应不含 hash 之外的敏感字段。
 
-const { sendJson } = require('../../http');
-const { requirePerm, staffRoles } = require('../../middleware/staff-auth');
+const { HttpError, sendJson } = require('../../http');
+const { requirePerm, staffPermissions, staffRoles } = require('../../middleware/staff-auth');
 const { capabilities, maskIp } = require('../../middleware/mask');
-const { verifyChain } = require('../../audit');
+const { audit, verifyChain } = require('../../audit');
+const { retryErasure } = require('../../privacy-erasure-jobs');
 
 function register(router, ctx) {
   const db = ctx.db;
@@ -44,6 +45,34 @@ function register(router, ctx) {
   router.add('POST', '/api/staff/audit/verify', requirePerm('audit.view')((req, res) => {
     const result = verifyChain(db);
     sendJson(res, 200, result);
+  }));
+
+  router.add('GET', '/api/staff/audit/erasures', requirePerm('audit.view')((req, res) => {
+    const before = Number(req.query?.before) || Number.MAX_SAFE_INTEGER;
+    if (!Number.isSafeInteger(before) || before < 1) throw new HttpError('VALIDATION', '无效队列游标');
+    const rows = db.prepare(`SELECT d.seq, d.id, d.status, d.requested_at, d.restore_by, d.completed_at,
+         j.state, j.stage, j.attempts, j.last_error_code, j.next_attempt_at, j.lease_until,
+         COALESCE(j.updated_at,d.updated_at) AS updated_at
+      FROM account_deletions d LEFT JOIN account_erasure_jobs j ON j.deletion_seq = d.seq
+      WHERE d.seq < ? ORDER BY d.seq DESC LIMIT 51`).all(before);
+    const permissions = staffPermissions(db, req.staff.id);
+    res.setHeader('Cache-Control', 'private, no-store');
+    sendJson(res, 200, { jobs: rows.slice(0, 50), nextBefore: rows.length > 50 ? rows[49].seq : null,
+      canRetry: permissions.includes('*') || permissions.includes('privacy.erasure.retry') });
+  }));
+
+  router.add('POST', '/api/staff/audit/erasures/:sequence/retry', requirePerm('privacy.erasure.retry')((req, res) => {
+    const sequence = Number(req.params.sequence);
+    if (!Number.isSafeInteger(sequence) || sequence < 1 || !/^application\/json(?:;|$)/i.test(req.headers['content-type'] || '')) {
+      throw new HttpError('VALIDATION', '无效重试请求');
+    }
+    db.transaction(() => {
+      if (!retryErasure(db, sequence)) throw new HttpError('CONFLICT', '当前任务不能直接重试');
+      audit(db, req, ctx, { actorType: 'staff', actorId: req.staff.id, action: 'account_erasure_requeue',
+        targetType: 'erasure_job', targetId: String(sequence), prev: { state: 'manual_review' }, next: { state: 'retry_pending' } });
+    }).immediate();
+    res.setHeader('Cache-Control', 'private, no-store');
+    sendJson(res, 200, { ok: true });
   }));
 }
 
