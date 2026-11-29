@@ -14,6 +14,9 @@ const { runErasures } = require('../src/privacy-service');
 
 const SALT = 'test-salt-0123456789';
 const T31D = () => new Date(Date.now() - 31 * 24 * 3600 * 1000).toISOString();
+function advancePastRestoreWindow(context) {
+  context.mock.timers.setTime(Date.now() + 31 * 24 * 3600 * 1000);
+}
 const NOW = () => new Date().toISOString();
 
 function p0Config(extra) {
@@ -79,7 +82,8 @@ async function requestDeletion(t, cookie, email) {
 const cnt = (db, table, col, val) => db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ${col} = ?`).get(val).n;
 const cntAll = (db, table) => db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n;
 
-test('P0 擦除回归 (a)：带工单（staff/系统回复）用户 30 天到期 → 全量擦除 + 台账保留 + 审计行', async () => {
+test('P0 擦除回归 (a)：带工单（staff/系统回复）用户 30 天到期 → 全量擦除 + 台账保留 + 审计行', async (context) => {
+  context.mock.timers.enable({ apis: ['Date'], now: Date.now() });
   const t = await testApp({ config: p0Config() });
   try {
     const alice = t.loginAs('alice-erase@x.com');
@@ -116,7 +120,7 @@ test('P0 擦除回归 (a)：带工单（staff/系统回复）用户 30 天到期
 
     // 申请删除（真实 API）→ 快进 30 天 → 执行
     await requestDeletion(t, alice.cookie, alice.user.email);
-    t.db.prepare('UPDATE users SET delete_requested_at = ? WHERE id = ?').run(T31D(), uid);
+    advancePastRestoreWindow(context);
 
     const r1 = runErasures(t.db, { privacySalt: SALT });
     assert.strictEqual(r1.erased, 1);
@@ -169,7 +173,8 @@ test('P0 擦除回归 (a)：带工单（staff/系统回复）用户 30 天到期
   } finally { await t.close(); }
 });
 
-test('P0 擦除回归 (b)：无工单用户删除成功（语义回归：台账也必须保留）', async () => {
+test('P0 擦除回归 (b)：无工单用户删除成功（语义回归：台账也必须保留）', async (context) => {
+  context.mock.timers.enable({ apis: ['Date'], now: Date.now() });
   const t = await testApp({ config: p0Config() });
   try {
     const alice = t.loginAs('alice-noticket@x.com');
@@ -177,7 +182,7 @@ test('P0 擦除回归 (b)：无工单用户删除成功（语义回归：台账�
     t.db.prepare(`INSERT INTO posts (id, author_id, content, status, created_at, updated_at) VALUES ('PST-N1', ?, '将删', 'visible', ?, ?)`).run(uid, NOW(), NOW());
     t.db.prepare(`INSERT INTO fluidcanvas_drafts (user_id, doc_id, data, version, size_bytes, updated_at) VALUES (?, 'main', '{}', 1, 2, ?)`).run(uid, NOW());
     await requestDeletion(t, alice.cookie, alice.user.email);
-    t.db.prepare('UPDATE users SET delete_requested_at = ? WHERE id = ?').run(T31D(), uid);
+    advancePastRestoreWindow(context);
     const r = runErasures(t.db, { privacySalt: SALT });
     assert.strictEqual(r.erased, 1);
     assert.ok(!t.db.prepare('SELECT 1 FROM users WHERE id = ?').get(uid));
@@ -232,7 +237,8 @@ test('P0 擦除回归 (c)：中途失败 → 事务回滚（无部分擦除残�
   } finally { await t.close(); }
 });
 
-test('P0 擦除回归 (d)：政策矩阵 none/billing/risk/risk7 保留语义不回归（带工单并存）', async () => {
+test('P0 擦除回归 (d)：政策矩阵 none/billing/risk/risk7 保留语义不回归（带工单并存）', async (context) => {
+  context.mock.timers.enable({ apis: ['Date'], now: Date.now() });
   // billing：有付款无违规 → 7 年去身份化账务保留
   const t1 = await testApp({ config: p0Config() });
   try {
@@ -241,7 +247,7 @@ test('P0 擦除回归 (d)：政策矩阵 none/billing/risk/risk7 保留语义不
     t1.db.prepare(`INSERT INTO payments (id, user_id, tier_key, amount_micro, currency, months, status, created_at) VALUES ('PAY-B001', ?, 'premium', 2350, 'myr', 1, 'paid', ?)`).run(uid, NOW());
     seedTicketWorld(t1.db, uid, 'MN-2026-000011');
     await requestDeletion(t1, alice.cookie, alice.user.email);
-    t1.db.prepare('UPDATE users SET delete_requested_at = ? WHERE id = ?').run(T31D(), uid);
+    advancePastRestoreWindow(context);
     assert.strictEqual(runErasures(t1.db, { privacySalt: SALT }).erased, 1);
     assert.ok(!t1.db.prepare('SELECT 1 FROM users WHERE id = ?').get(uid));
     assert.strictEqual(cntAll(t1.db, 'tickets'), 0, 'billing：工单仍全删');
@@ -261,7 +267,7 @@ test('P0 擦除回归 (d)：政策矩阵 none/billing/risk/risk7 保留语义不
     t2.db.prepare(`INSERT INTO moderation_decisions (user_id, action, actor_type, reason_code, created_at) VALUES (?, 'remove_content', 'staff', 'violation', ?)`).run(uid, NOW());
     seedTicketWorld(t2.db, uid, 'MN-2026-000012');
     await requestDeletion(t2, bob.cookie, bob.user.email);
-    t2.db.prepare('UPDATE users SET delete_requested_at = ? WHERE id = ?').run(T31D(), uid);
+    advancePastRestoreWindow(context);
     assert.strictEqual(runErasures(t2.db, { privacySalt: SALT }).erased, 1);
     assert.ok(!t2.db.prepare('SELECT 1 FROM users WHERE id = ?').get(uid));
     assert.strictEqual(cntAll(t2.db, 'tickets'), 0, 'risk：工单仍全删');
@@ -282,7 +288,7 @@ test('P0 擦除回归 (d)：政策矩阵 none/billing/risk/risk7 保留语义不
     t3.db.prepare(`INSERT INTO payments (id, user_id, tier_key, amount_micro, currency, months, status, created_at) VALUES ('PAY-C001', ?, 'ultra', 9900, 'myr', 3, 'paid', ?)`).run(uid, NOW());
     seedTicketWorld(t3.db, uid, 'MN-2026-000013');
     await requestDeletion(t3, carol.cookie, carol.user.email);
-    t3.db.prepare('UPDATE users SET delete_requested_at = ? WHERE id = ?').run(T31D(), uid);
+    advancePastRestoreWindow(context);
     assert.strictEqual(runErasures(t3.db, { privacySalt: SALT }).erased, 1);
     assert.ok(!t3.db.prepare('SELECT 1 FROM users WHERE id = ?').get(uid));
     assert.strictEqual(cntAll(t3.db, 'tickets'), 0, 'risk7：工单仍全删');

@@ -5,6 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { testApp } = require('./helpers');
 const { runErasures, purgeRetentions } = require('../src/privacy-service');
+const { runErasureJob } = require('../src/privacy-erasure-jobs');
 
 const JOB_KEY = 'job-key-0123456789abcdef';
 
@@ -189,7 +190,15 @@ test('P0 删除：四类政策执行 + 30 天恢复 + 审计 + 幂等', async ()
     t2.db.prepare("UPDATE users SET status = 'delete_pending', delete_requested_at = ? WHERE id = ?").run(new Date(Date.now() - 31 * 24 * 3600 * 1000).toISOString(), userId);
     t2.db.prepare("INSERT INTO account_deletions (id, user_id, requested_at, restore_by, policy, policy_reason, status, created_at, updated_at) VALUES ('DEL-000002', ?, ?, ?, 'billing', 'test', 'pending', ?, ?)")
       .run(userId, new Date().toISOString(), new Date().toISOString(), new Date().toISOString(), new Date().toISOString());
-    runErasures(t2.db, { privacySalt: 'test-salt-0123456789' });
+    await runErasureJob(t2.db, { privacySalt: 'test-salt-0123456789', stripe: { secretKey: 'sk_test_fixture' } }, {
+      fetchImpl: async (input, init) => {
+        if (new URL(input).pathname !== '/v1/subscriptions/sub_x' || !['GET', 'DELETE'].includes(init.method)) {
+          throw new Error('Unexpected Stripe request for test subscription');
+        }
+        return Response.json({ id: 'sub_x', customer: 'cus_testfixture', metadata: { user_id: userId },
+          status: init.method === 'DELETE' ? 'canceled' : 'active' });
+      }
+    });
     assert.ok(!t2.db.prepare('SELECT 1 FROM users WHERE id = ?').get(userId));
     const blm = t2.db.prepare('SELECT * FROM billing_ledger_min').get();
     assert.ok(blm);
