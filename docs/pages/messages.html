@@ -3043,7 +3043,14 @@ body:not(.mn-msg-phone) #mnCreatePage { display: none !important; }
 #convSidebar > [data-mn-source-actions], #groupSidebar > [data-mn-source-actions] {
   align-self: flex-end;
 }
-.mn-msg-announce-tools { display: flex; align-items: center; gap: 4px; }
+.mn-msg-announce-heading { flex-wrap: wrap; }
+.mn-msg-announce-tools { display: flex; align-items: center; gap: 4px; margin-inline-start: auto; }
+body.mn-msg-phone.mn-announce-active .mn-msg-announce-heading:has(.mn-source-action:not([hidden])) {
+  flex-wrap: nowrap;
+}
+body.mn-msg-phone.mn-announce-active .mn-msg-announce-heading:has(.mn-source-action:not([hidden])) #mnFilterWrap {
+  flex: 1 1 0;
+}
 </style>
 <link rel="stylesheet" href="../assets/css/announcements.css">
 <link rel="stylesheet" href="../assets/css/announcement-embed.css">
@@ -3182,7 +3189,7 @@ body:not(.mn-msg-phone) #mnCreatePage { display: none !important; }
       <!-- ═══════════════════ Panel 2: Announcements ═══════════════════ -->
       <div style="display:flex;flex-direction:column;width:100%;flex-shrink:0;min-width:0;min-height:0;height:100%" id="announcementsPanel">
 <!-- Category filter pills -->
-        <div class="flex-between" style="margin-bottom:var(--space-md);flex-wrap:wrap;gap:var(--space-sm)">
+        <div class="flex-between mn-msg-announce-heading" style="margin-bottom:var(--space-md);gap:var(--space-sm)">
           <div class="mn-filter-wrap" id="mnFilterWrap">
           <div class="subnav" data-slider style="flex-wrap:wrap" id="categoryFilters">
             <button class="subnav-pill active" data-cat="all" data-i18n="messages.cat.all">All</button>
