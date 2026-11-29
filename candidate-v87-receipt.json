@@ -1,0 +1,22 @@
+{
+  "applicationSourceWorktreeHead": "641faec4f0639b5f46aee4d8e683ad7a65e8aaf0",
+  "applicationSourceWorktreeTrackedStatusLines": 158,
+  "archiveBaseCommit": "ae83989256b4f5aa096f733f282170797d8bc832",
+  "candidateImageId": "sha256:c9c211c5f17c7d99323e257963cc524e00e745943bf3f936580e25ced0064485",
+  "candidateBaseImageId": "sha256:b147171e6aac041b63ca1216271d0345b46ca8de826b6c3b3f731d7aa252d353",
+  "oldProductionLocalImageId": "sha256:e23c43cee6366c4d93c20fad5a59954e9ff4ce0f40328a3f51dcb0b5f202d94e",
+  "compatibleRollbackImageId": "sha256:c8d59add09254211e0cd33a54b668b83d242d39dabbb70b41dc2f4c2c33bf747",
+  "candidateOverlayFiles": 175,
+  "v87LayerOverlayFiles": 14,
+  "manifestSHA256": {
+    "overlay-v87-layer.sha256": "098059c37573067ba40390cfa01faa71ebb210a99b5e45d1c2cd9b23dac2c417",
+    "overlay-v87-combined.sha256": "4ea7c2544ea5d823b6a2183641af916616527ce7cc831840efaacb3a1a09a6fd"
+  },
+  "localBackendSuite": {
+    "passed": 906,
+    "failed": 0,
+    "skipped": 0
+  },
+  "localUpgradeFrom81To87": true,
+  "localOnly": true
+}

@@ -1,0 +1,41 @@
+{
+  "previous": "sha256:e23c43cee6366c4d93c20fad5a59954e9ff4ce0f40328a3f51dcb0b5f202d94e",
+  "backend": "sha256:c9c211c5f17c7d99323e257963cc524e00e745943bf3f936580e25ced0064485",
+  "tag": "mn-fc-compatible-rollback:offline-v87-final",
+  "image": "sha256:c8d59add09254211e0cd33a54b668b83d242d39dabbb70b41dc2f4c2c33bf747",
+  "imageBytes": 168632277,
+  "archive": "compatible-rollback-v87-final.docker.tar",
+  "archiveBytes": 168664576,
+  "archiveSHA256": "99ff1cfa4091aab5e147593cde844cea8a80ce213eb3f9aa69c1a838a9a4e6d8",
+  "archiveVerifiedOCI": true,
+  "legacyReaderSHA256": "64a10abd9a7bd5818bd409477242ee1857249b8ab8e806047a5e078d1d06d1c7",
+  "compatibleEditorSHA256": "b98d40f2b7675a24f8b36859723cb69a6b1daacd88f0097b576b1d3ad89d2eb5",
+  "productionChanges": false,
+  "verifiedArchiveBlobs": 30,
+  "pairedRecovery": {
+    "schema": 87,
+    "migrationFrom81": true,
+    "oldDataPreserved": true,
+    "manifestSHA256": "7df57b67f49b22bbe3cc6f961246b0756561993ac1ddc8c40ef647b42b4e0f7f",
+    "verifiedPaths": 15,
+    "uniqueMediaObjects": 7,
+    "matchesSourceHash": true,
+    "restoreVerified": true,
+    "rejectsExistingRestore": true,
+    "rejectsSameLengthCorruptBlob": true,
+    "refusesMissingOriginal": true
+  },
+  "rollbackProbe": {
+    "rollbackBridge": true,
+    "schema": 87,
+    "previousReaderVerified": true,
+    "compatibleEditor": true,
+    "legacyPublishedImage": true,
+    "managedPublishedImage": true,
+    "restoredPrivateDraft": true,
+    "deniedOtherAccount": true,
+    "thumbnailOptimizedAndHigh": true,
+    "originalSHA256Verified": true,
+    "draftDeltaRoundTrip": true
+  }
+}
