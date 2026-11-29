@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "tag": "mn-fc-large-media-table-candidate:qa",
+  "testedAtUTC": "2026-11-29T03:55:40.944081+00:00",
+  "sourceHead": "641faec4f0639b5f46aee4d8e683ad7a65e8aaf0",
+  "builtFromReviewedLocalOverlay": true,
+  "candidate": {
+    "imageId": "sha256:b147171e6aac041b63ca1216271d0345b46ca8de826b6c3b3f731d7aa252d353",
+    "sizeBytes": 146571313,
+    "architecture": "amd64",
+    "os": "linux",
+    "user": "1000:1000"
+  },
+  "baseline": {
+    "imageId": "sha256:e23c43cee6366c4d93c20fad5a59954e9ff4ce0f40328a3f51dcb0b5f202d94e",
+    "sizeBytes": 145113688,
+    "architecture": "amd64",
+    "os": "linux",
+    "user": "1000:1000"
+  },
+  "imageSizeDeltaBytes": 1457625,
+  "manifest": {
+    "files": 167,
+    "sha256": "93439c58c1f1cca0c8ca498587e5973d669a31fa0f229f768fa9d65850fe4370",
+    "nativeEncoderSourceSHA256": "73920335242c3a80d4c4a4bbdbc64c4e985cd48147036ee87908b5a5063e529a"
+  },
+  "health": {
+    "status": "ok",
+    "backendVersion": "2.0.0",
+    "tables": 136,
+    "migration": {
+      "from": 81,
+      "to": 86,
+      "protectedDigestsUnchanged": true
+    },
+    "manifestFiles": 167,
+    "manifestSHA256": "93439c58c1f1cca0c8ca498587e5973d669a31fa0f229f768fa9d65850fe4370",
+    "publishedRoutes": [
+      "/pages/fluidcanvas-editor.html",
+      "/pages/article.html",
+      "/pages/community-hub.html",
+      "/pages/community-post.html",
+      "/pages/premium.html",
+      "/assets/js/fc-image-media.js",
+      "/assets/js/fc-table-card.js",
+      "/assets/css/fc-table-card.css"
+    ],
+    "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+    "webp": "1.2.4",
+    "saxes": "6.0.0"
+  },
+  "media": {
+    "processedMs": 441,
+    "originalBytes": 318532,
+    "optimizedBytes": 32802,
+    "optimizedMime": "image/webp",
+    "thumbnailBytes": 3520,
+    "posterBytes": 55068,
+    "variants": {
+      "thumbnail": {
+        "width": 384,
+        "height": 216,
+        "mime": "image/webp",
+        "bytes": 3520
+      },
+      "optimized": {
+        "width": 1440,
+        "height": 810,
+        "mime": "image/webp",
+        "bytes": 32802
+      },
+      "high": {
+        "width": 2560,
+        "height": 1440,
+        "mime": "image/webp",
+        "bytes": 110206
+      }
+    },
+    "stagedSchema": 86,
+    "exactOriginal": true,
+    "privateBeforeApproval": true,
+    "staffPreview": true,
+    "revokedAfterRemoval": true,
+    "alphaVerified": true
+  },
+  "scan": {
+    "engine": "Trivy 0.76.1 (offline, local DB)",
+    "baseline": {
+      "CRITICAL": 1,
+      "HIGH": 44,
+      "LOW": 99,
+      "MEDIUM": 125,
+      "UNKNOWN": 18,
+      "secrets": 0
+    },
+    "candidate": {
+      "CRITICAL": 1,
+      "HIGH": 44,
+      "LOW": 99,
+      "MEDIUM": 125,
+      "UNKNOWN": 18,
+      "secrets": 0
+    },
+    "added": {
+      "secrets": 0
+    },
+    "removedVulnerabilities": 0
+  },
+  "productionOperations": false
+}

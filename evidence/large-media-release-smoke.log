@@ -1,0 +1,28 @@
+[entrypoint] API  http://127.0.0.1:9457
+[entrypoint] front http://0.0.0.0:9456 (docs/ + /api → :9457)
+{
+  "status": "ok",
+  "backendVersion": "2.0.0",
+  "tables": 136,
+  "migration": {
+    "from": 81,
+    "to": 86,
+    "protectedDigestsUnchanged": true
+  },
+  "manifestFiles": 167,
+  "manifestSHA256": "93439c58c1f1cca0c8ca498587e5973d669a31fa0f229f768fa9d65850fe4370",
+  "publishedRoutes": [
+    "/pages/fluidcanvas-editor.html",
+    "/pages/article.html",
+    "/pages/community-hub.html",
+    "/pages/community-post.html",
+    "/pages/premium.html",
+    "/assets/js/fc-image-media.js",
+    "/assets/js/fc-table-card.js",
+    "/assets/css/fc-table-card.css"
+  ],
+  "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "webp": "1.2.4",
+  "saxes": "6.0.0"
+}
+[entrypoint] SIGTERM：落快照 + 关闭 API

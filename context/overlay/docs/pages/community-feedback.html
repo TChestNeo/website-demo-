@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261117">
+  <link rel="apple-touch-icon-precomposed" href="/apple-touch-icon.png?v=20261117">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="M.NationWorld">
+  <link rel="manifest" href="/manifest.json">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title data-i18n="ccf.title">Community Committee Feedback</title>
+  <script src="../assets/js/theme-init.js"></script>
+  <link rel="stylesheet" href="../assets/css/ethereal.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200">
+  <link rel="stylesheet" href="../assets/css/community-feedback.css">
+</head>
+<body>
+  <aside id="slati-sidebar" class="app-sidebar"></aside>
+  <main class="app-main">
+    <section class="ccf-page" aria-labelledby="ccf-title" data-ccf-workbench>
+      <header class="ccf-header">
+        <h1 id="ccf-title" data-i18n="ccf.title">Community Committee Feedback</h1>
+        <a href="ticket.html" data-i18n="ccf.direct">Contact MNW directly or file a complaint</a>
+      </header>
+      <nav class="ccf-nav" aria-label="Committee workspace" data-i18n-aria-label="ccf.title" hidden>
+        <a href="#feedback" data-i18n="ccf.feedback">Feedback</a>
+        <a href="#new" data-i18n="ccf.new">New feedback</a>
+        <a href="#community" data-i18n="ccf.community">Community scope</a>
+        <a href="#notifications"><span data-i18n="ccf.notifications">Notifications</span> <span id="ccf-badge" hidden></span></a>
+      </nav>
+      <div id="ccf-status" role="status"></div>
+      <div id="ccf-content" aria-busy="true"></div>
+    </section>
+  </main>
+  <script src="../assets/js/site-config.js"></script>
+  <script src="../assets/js/api.js"></script>
+  <script src="../assets/js/i18n.js"></script>
+  <script src="../assets/i18n/common.i18n.js"></script>
+  <script src="../assets/i18n/community-feedback.i18n.js"></script>
+  <script src="../assets/js/storage.js"></script>
+  <script src="../assets/js/sidebar.js"></script>
+  <script src="../assets/js/community-feedback.js"></script>
+</body>
+</html>

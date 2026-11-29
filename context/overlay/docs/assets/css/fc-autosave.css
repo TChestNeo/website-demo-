@@ -1,0 +1,15 @@
+.fc-save-indicator { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; color: var(--color-outline); }
+.fc-save-indicator::before { content: ""; inline-size: 6px; block-size: 6px; border-radius: 50%; background: currentColor; flex: none; }
+.fc-save-indicator:empty { display: none; }
+.fc-save-indicator:is([data-state="risk"],[data-state="blocked"]) { color: var(--color-error); }
+.fc-save-recovery[hidden] { display: none; }
+.fc-viewmode .fc-save-indicator, .fc-viewmode .fc-save-recovery { display: none; }
+.fc-recovery-dialog { width: min(92vw, 540px); max-height: 78dvh; overflow: auto; padding: 22px;
+  border-radius: 20px; border: 1px solid var(--color-outline-variant); background: var(--color-surface);
+  color: var(--color-on-surface); }
+.fc-recovery-dialog::backdrop { background: rgb(0 0 0 / .34); }
+.fc-recovery-dialog h2 { margin: 0 0 8px; font-size: 1.1rem; }
+.fc-recovery-dialog p { line-height: 1.45; }
+.fc-recovery-row { display: grid; gap: 5px; padding: 12px 0; border-block-start: 1px solid var(--color-outline-variant);
+  overflow-wrap: anywhere; }
+.fc-recovery-actions { display: flex; flex-wrap: wrap; gap: 8px; }

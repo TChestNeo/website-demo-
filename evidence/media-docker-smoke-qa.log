@@ -1,0 +1,34 @@
+{
+  "processedMs": 441,
+  "originalBytes": 318532,
+  "optimizedBytes": 32802,
+  "optimizedMime": "image/webp",
+  "thumbnailBytes": 3520,
+  "posterBytes": 55068,
+  "variants": {
+    "thumbnail": {
+      "width": 384,
+      "height": 216,
+      "mime": "image/webp",
+      "bytes": 3520
+    },
+    "optimized": {
+      "width": 1440,
+      "height": 810,
+      "mime": "image/webp",
+      "bytes": 32802
+    },
+    "high": {
+      "width": 2560,
+      "height": 1440,
+      "mime": "image/webp",
+      "bytes": 110206
+    }
+  },
+  "stagedSchema": 86,
+  "exactOriginal": true,
+  "privateBeforeApproval": true,
+  "staffPreview": true,
+  "revokedAfterRemoval": true,
+  "alphaVerified": true
+}
