@@ -11,6 +11,7 @@
 const crypto = require('crypto');
 const { createDraftStorage } = require('./fc-draft-storage');
 const { eraseAccountRows } = require('./privacy-erasure-rows');
+const { erasurePaused } = require('./privacy-erasure-hold');
 
 const RETENTION_RISK_MS = 2 * 365 * 24 * 3600 * 1000;
 const RETENTION_RISK7_MS = 7 * 365 * 24 * 3600 * 1000;
@@ -60,6 +61,7 @@ function minimizedTaxMeta(value) {
 
 // The job owns the write transaction and completes its ledger within the same commit.
 function eraseUser(db, cfg, user, { deletion, now = Date.now() } = {}) {
+  if (erasurePaused()) throw new Error('account_erasure_paused');
   if (!db.inTransaction || deletion?.user_id !== user.id) throw new Error('erasure transaction and owner required');
   const nowIso = new Date(now).toISOString();
   const policy = POLICIES[Math.max(POLICIES.indexOf(deletion.policy), POLICIES.indexOf(classifyPolicy(db, user.id)))];

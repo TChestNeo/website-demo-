@@ -1,5 +1,7 @@
 'use strict';
 
+const { erasurePaused } = require('./privacy-erasure-hold');
+
 // These tables are catalogs for bytes outside SQLite. Rows may exist before
 // file writes finish or after files disappear. Keep the ownership evidence
 // intact until a separate, verified media workflow handles those objects.
@@ -135,6 +137,7 @@ function eraseCommunityRows(db, userId) {
 }
 
 function eraseAccountRows(db, user) {
+  if (erasurePaused()) throw new Error('account_erasure_paused');
   if (!db.inTransaction) throw new Error('Account erasure requires an active database transaction');
   const userId = user.id;
   let changed = eraseBillingRows(db, userId) + eraseSupportRows(db, userId) + eraseCommunityRows(db, userId);

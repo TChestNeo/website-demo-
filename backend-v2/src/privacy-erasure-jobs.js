@@ -3,6 +3,7 @@
 const crypto = require('node:crypto');
 const { classifyPolicy, eraseUser, RESTORE_WINDOW_MS } = require('./privacy-service');
 const { stripeCall } = require('./stripe');
+const { erasurePaused: paused } = require('./privacy-erasure-hold');
 const { mediaReviewRequired, sharedContentReviewRequired } = require('./privacy-erasure-rows');
 
 const MAX_ATTEMPTS = 5;
@@ -11,7 +12,6 @@ const BATCH_SIZE = 20;
 const BASE_RETRY_MS = 15 * 60_000;
 
 function iso(ms) { return new Date(ms).toISOString(); }
-function paused(cfg) { return cfg?.accountErasurePaused === true || process.env.ACCOUNT_ERASURE_PAUSED === '1'; }
 
 function dueUsers(db, now) {
   return db.prepare(`SELECT u.id FROM users u

@@ -6,6 +6,9 @@ const status = document.getElementById('erasure-status');
 const next = document.getElementById('erasure-next');
 const refresh = document.getElementById('erasure-refresh');
 const results = document.getElementById('erasure-results');
+const hold = document.getElementById('erasure-hold');
+const holdSummary = document.getElementById('erasure-hold-summary');
+const holdDates = document.getElementById('erasure-hold-dates');
 const labels = {
   pending: '待处理', restored: '已恢复', erasing: '处理中', erased: '已完成', failed: '执行失败',
   processing: '处理中', retry_pending: '等待重试', manual_review: '需要人工核对', completed: '已完成',
@@ -40,6 +43,14 @@ async function requeue(job, button) {
   }
 }
 
+function renderHold(state) {
+  hold.hidden = !state?.active;
+  if (hold.hidden) return;
+  holdSummary.textContent = `最终擦除已暂停。共有 ${state.pendingCount} 项待处理，其中 ${state.dueCount} 项已到恢复截止，${state.unverifiedDeadlineCount} 项需核对截止时间。重新入队的任务仍会等待。`;
+  const date = value => value ? new Date(value).toLocaleString() : '未记录';
+  holdDates.textContent = `暂停开始 ${date(state.startedAt)} · 复核截止 ${date(state.reviewBy)} · 最早已到期 ${state.oldestDueAt ? date(state.oldestDueAt) : '暂无'}`;
+}
+
 async function load(before = null) {
   refresh.disabled = true;
   next.disabled = true;
@@ -50,16 +61,19 @@ async function load(before = null) {
     if (!response.ok) {
       results.hidden = true;
       next.hidden = true;
+      hold.hidden = true;
       body.replaceChildren();
       status.textContent = response.status === 401 || response.status === 403 ? '请使用具有审计权限的员工账户登录。' : '任务暂时无法读取。';
       return;
     }
     const data = await response.json();
+    renderHold(data.hold);
     body.replaceChildren();
     for (const job of data.jobs) {
       const row = body.insertRow();
       cell(row, job.id);
       cell(row, labels[job.state || job.status]);
+      cell(row, job.restore_by ? new Date(job.restore_by).toLocaleString() : null);
       cell(row, labels[job.stage]);
       cell(row, job.attempts || 0);
       cell(row, labels[job.last_error_code]);
@@ -81,6 +95,7 @@ async function load(before = null) {
     results.hidden = data.jobs.length === 0;
     status.textContent = data.jobs.length ? '' : '暂无账户擦除任务。';
   } catch {
+    hold.hidden = true;
     status.textContent = '任务暂时无法读取。';
   } finally {
     refresh.disabled = false;

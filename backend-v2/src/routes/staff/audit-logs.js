@@ -10,6 +10,7 @@ const { requirePerm, staffPermissions, staffRoles } = require('../../middleware/
 const { capabilities, maskIp } = require('../../middleware/mask');
 const { audit, verifyChain } = require('../../audit');
 const { retryErasure } = require('../../privacy-erasure-jobs');
+const { erasureHoldStatus } = require('../../privacy-erasure-hold');
 
 function register(router, ctx) {
   const db = ctx.db;
@@ -57,7 +58,7 @@ function register(router, ctx) {
       WHERE d.seq < ? ORDER BY d.seq DESC LIMIT 51`).all(before);
     const permissions = staffPermissions(db, req.staff.id);
     res.setHeader('Cache-Control', 'private, no-store');
-    sendJson(res, 200, { jobs: rows.slice(0, 50), nextBefore: rows.length > 50 ? rows[49].seq : null,
+    sendJson(res, 200, { jobs: rows.slice(0, 50), nextBefore: rows.length > 50 ? rows[49].seq : null, hold: erasureHoldStatus(db),
       canRetry: permissions.includes('*') || permissions.includes('privacy.erasure.retry') });
   }));
 
