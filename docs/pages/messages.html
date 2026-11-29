@@ -3038,11 +3038,17 @@ body:not(.mn-msg-phone) #mnCreatePage { display: none !important; }
   .mn-create-back:active, .mn-create-item:active { transform: none !important; }
 }
 .mn-ann-state { max-width: 100%; overflow-wrap: anywhere; }
-.mn-ann-retry:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.mn-msg-source-note { padding-inline: 8px; overflow-wrap: anywhere; }
+#mnAnnStatus[hidden] { display: none; }
+#convSidebar > [data-mn-source-actions], #groupSidebar > [data-mn-source-actions] {
+  align-self: flex-end;
+}
+.mn-msg-announce-tools { display: flex; align-items: center; gap: 4px; }
 </style>
 <link rel="stylesheet" href="../assets/css/announcements.css">
 <link rel="stylesheet" href="../assets/css/announcement-embed.css">
 <link rel="stylesheet" href="../assets/css/announcement-rich-text.css">
+<link rel="stylesheet" href="../assets/css/source-area-state.css?v=3">
 </head>
 <body class="pre-stagger">
 
@@ -3072,7 +3078,7 @@ body:not(.mn-msg-phone) #mnCreatePage { display: none !important; }
         <span class="material-symbols-outlined" aria-hidden="true">search</span>
         <input id="mnSearchInput" type="search" autocomplete="off" placeholder="Search users, conversations or groups" data-i18n-placeholder="msg.ui.searchPh" aria-label="Search users, conversations or groups" data-i18n-aria-label="msg.ui.searchPh">
         <button type="button" id="mnSearchClear" class="mn-icon-btn" aria-label="Clear search" data-i18n-aria-label="fc.tt.clearSearch" style="display:none"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
-        <button type="button" id="mnSearchRetry" class="mn-icon-btn" aria-label="Retry search" data-i18n-aria-label="msg.ui.retrySearch" style="display:none"><span class="material-symbols-outlined" aria-hidden="true">refresh</span></button>
+        <button type="button" id="mnSearchRetry" class="mn-icon-btn" aria-label="Retry search" data-i18n-aria-label="msg.ui.retrySearch" style="display:none"><svg class="mn-source-retry-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 4v6h-6M19.4 9a8 8 0 1 0 .3 5"/></svg></button>
         <span id="mnBellSlot" class="mn-bell-slot"></span>
       </div>
       <div id="mnSearchState" class="mn-search-state" role="status" aria-live="polite" style="display:none"></div>
@@ -3093,6 +3099,7 @@ body:not(.mn-msg-phone) #mnCreatePage { display: none !important; }
       <div style="display:flex;gap:var(--space-md);width:100%;flex-shrink:0;min-width:0;min-height:0" id="privatePanel">
 
         <div id="convSidebar" style="width:320px;flex-shrink:0;display:flex;flex-direction:column;gap:var(--space-xs);transition:width 0.25s cubic-bezier(0.22,0.61,0.36,1)">
+          <span data-mn-source-actions="conversationList"></span>
           <button id="convCollapseBtn" onclick="toggleConvSidebar()" style="align-self:flex-end;background:none;border:none;cursor:pointer;color:var(--color-outline);width:28px;height:28px;border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:background 0.12s" onmouseenter="this.style.background='var(--divider-line)'" onmouseleave="this.style.background='none'" title="Collapse sidebar">
             <span class="material-symbols-outlined" style="font-size:18px" id="convCollapseIcon">first_page</span>
           </button>
@@ -3110,6 +3117,7 @@ body:not(.mn-msg-phone) #mnCreatePage { display: none !important; }
               </div>
             </div>
             <div style="display:flex;gap:4px">
+              <span data-mn-source-actions="messageList"></span>
               <button class="btn btn-ghost btn-icon btn-sm" onclick="openChatInfo()"><span class="material-symbols-outlined">info</span></button>
             </div>
           </div>
@@ -3133,6 +3141,7 @@ body:not(.mn-msg-phone) #mnCreatePage { display: none !important; }
       <div style="display:flex;gap:var(--space-md);width:100%;flex-shrink:0;min-width:0;min-height:0" id="groupsPanel">
 
         <div id="groupSidebar" style="width:320px;flex-shrink:0;display:flex;flex-direction:column;gap:var(--space-xs);transition:width 0.25s cubic-bezier(0.22,0.61,0.36,1)">
+          <span data-mn-source-actions="groupList"></span>
           <button id="groupCollapseBtn" onclick="toggleGroupSidebar()" style="align-self:flex-end;background:none;border:none;cursor:pointer;color:var(--color-outline);width:28px;height:28px;border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:background 0.12s" onmouseenter="this.style.background='var(--divider-line)'" onmouseleave="this.style.background='none'" title="Collapse sidebar">
             <span class="material-symbols-outlined" style="font-size:18px" id="groupCollapseIcon">first_page</span>
           </button>
@@ -3187,10 +3196,14 @@ body:not(.mn-msg-phone) #mnCreatePage { display: none !important; }
             <button class="subnav-pill" data-cat="activity" data-i18n="sidebar.me.activity">Activity</button>
           </div>
           </div>
-          <span class="label-sm" style="color:var(--color-outline)" id="announceCount"></span>
+          <div class="mn-msg-announce-tools">
+            <span class="label-sm" style="color:var(--color-outline)" id="announceCount"></span>
+            <span data-mn-source-actions="announceList"></span>
+          </div>
         </div>
 
         <!-- Announcement list -->
+        <div id="mnAnnStatus" class="mn-source-state mn-msg-source-note" role="status" hidden></div>
         <div class="custom-scrollbar" style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:var(--space-sm);padding:8px 10px 24px" id="announceList">
         </div>
       </div>
@@ -3626,6 +3639,7 @@ body:not(.mn-msg-phone) #mnCreatePage { display: none !important; }
 <script src="../assets/js/site-config.js"></script>
 <script src="../assets/js/storage.js"></script>
 <script src="../assets/js/api.js"></script>
+<script src="../assets/js/source-area-state.js?v=3"></script>
 <script src="../assets/js/announcements.js?v=0.3.6.1"></script>
 <script src="../assets/js/announcement-embed.js"></script>
 <script src="../assets/js/announcement-rich-text.js"></script>
@@ -4821,6 +4835,10 @@ body:not(.mn-msg-phone) #mnCreatePage { display: none !important; }
   //  PRIVATE MESSAGES
   // ──────────────────────────────────────────────
   var activeChat = null;
+  var renderedPrivateChat = null;
+  var chatLoadAction;
+  var chatLoadId;
+  var chatLoadPhase;
   var convCollapsed = false;
 
   function toggleConvSidebar() {
@@ -4864,6 +4882,7 @@ body:not(.mn-msg-phone) #mnCreatePage { display: none !important; }
 
   function renderConversationList() {
     if (!conversations.length) {
+      if (renderConversationListStatus('conversationList', true)) return;
       document.getElementById('conversationList').innerHTML = '<div class="label-sm" style="color:var(--color-outline);text-align:center;padding:16px 8px;line-height:1.6">' + (T('messages.empty.noChats') || 'No chats yet — tap <b>+</b> to start one') + '</div>';
       return;
     }
@@ -4897,6 +4916,7 @@ body:not(.mn-msg-phone) #mnCreatePage { display: none !important; }
       }).join('');
     }
     document.getElementById('conversationList').innerHTML = html;
+    renderConversationListStatus('conversationList', false);
   }
 
   function openChat(id) {
@@ -4934,22 +4954,71 @@ body:not(.mn-msg-phone) #mnCreatePage { display: none !important; }
     return conv;
   }
 
-  // 加载/失败态（仅 UI；失败可重试，不伪造消息、不隐藏右侧）
-  function setChatLoadState(id, kind) {
-    var ml = document.getElementById('messageList');
-    if (!ml) return;
-    if (kind === 'loading') {
-      ml.innerHTML = '<div class="mn-chat-loading" data-mn-load-state="loading" role="status" aria-live="polite" style="display:flex;align-items:center;justify-content:center;gap:8px;padding:24px 12px;color:var(--color-outline);font-size:14px"><span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px">progress_activity</span><span>' + (T('messages.chat.loading') || "Loading messages…") + '</span></div>';
-      return;
+  function setMessageSourceStatus(status, phase, message) {
+    status.dataset.mnSourceState = phase;
+    status.setAttribute('role', 'status');
+    status.replaceChildren();
+    if (phase === 'loading') {
+      var spinner = document.createElement('span');
+      spinner.className = 'mn-source-spinner';
+      spinner.setAttribute('aria-hidden', 'true');
+      status.append(spinner);
     }
-    ml.innerHTML = '<div class="mn-chat-error" data-mn-load-state="error" role="alert" style="display:flex;flex-direction:column;align-items:center;gap:10px;padding:24px 12px;text-align:center;color:var(--color-on-surface-variant);font-size:14px"><span class="material-symbols-outlined" aria-hidden="true" style="font-size:22px;color:var(--color-outline)">cloud_off</span><span>' + (T('messages.chat.loadFail') || "Failed to load messages. Please try again later.") + '</span><button type="button" id="mnChatLoadRetry" style="min-height:36px;padding:0 14px;border-radius:8px;border:1px solid var(--divider-line);background:var(--card-bg);color:var(--color-on-surface);font-weight:600;cursor:pointer">' + (T('messages.chat.retry') || "Retry") + '</button></div>';
-    var retry = document.getElementById('mnChatLoadRetry');
-    if (retry) retry.addEventListener('click', function () { openCloudChat(id); });
+    var caption = document.createElement('span');
+    caption.textContent = message;
+    status.append(caption);
   }
 
-  function renderOpenChat(id) {
-    if (pendingFile && pendingFile.source === 'private') cancelFilePreview();
+  function setChatLoadState(id, kind, retrying) {
+    var ml = document.getElementById('messageList');
+    if (!ml) return;
+    chatLoadId = id;
+    chatLoadPhase = kind;
+    var toolbar = document.querySelector('[data-mn-source-actions="messageList"]');
+    if (!chatLoadAction && window.MN_SourceArea) {
+      chatLoadAction = MN_SourceArea.action('messageList', {
+        iconOnly: true,
+        onRetry: function () {
+          if (chatLoadPhase === 'error') openCloudChat(chatLoadId, true);
+        }
+      });
+    }
+    var previous = ml.querySelector(':scope > [data-mn-load-state]');
+    if (kind === 'ready') {
+      previous?.remove();
+      ml.removeAttribute('aria-busy');
+      if (chatLoadAction) {
+        toolbar.append(chatLoadAction.button);
+        chatLoadAction.update(kind);
+      }
+      return;
+    }
+    if (renderedPrivateChat !== id) {
+      renderedPrivateChat = null;
+      ml.replaceChildren();
+    } else previous?.remove();
+    if (kind === 'loading') ml.setAttribute('aria-busy', 'true');
+    else ml.removeAttribute('aria-busy');
+    var status = document.createElement('div');
+    status.className = 'mn-source-state mn-msg-source-note';
+    status.dataset.mnLoadState = kind;
+    var message = kind === 'loading'
+      ? T('messages.chat.loading') || 'Loading messages…'
+      : T('messages.chat.loadFail') || 'Failed to load messages. Please try again later.';
+    setMessageSourceStatus(status, kind, message);
+    ml.prepend(status);
+    if (chatLoadAction) {
+      var actions = activeChat === id ? toolbar : status;
+      actions.append(chatLoadAction.button);
+      chatLoadAction.update(kind, retrying);
+    }
+  }
+
+  function renderOpenChat(id, keepDraft) {
+    if (!keepDraft && pendingFile && pendingFile.source === 'private') cancelFilePreview();
     if (!prepareChatView(id)) return;
+    renderedPrivateChat = id;
+    setChatLoadState(id, 'ready');
     markMessagesRead(mockMessages, id);
     var ml = document.getElementById('messageList');
 
@@ -5237,6 +5306,7 @@ body:not(.mn-msg-phone) #mnCreatePage { display: none !important; }
 
   function renderGroupList() {
     if (!groups.length) {
+      if (renderConversationListStatus('groupList', true)) return;
       document.getElementById('groupList').innerHTML = '<div class="label-sm" style="color:var(--color-outline);text-align:center;padding:16px 8px;line-height:1.6">' + (T('messages.empty.noGroups') || 'No groups yet — tap <b>+</b> to create one') + '</div>';
       return;
     }
@@ -5278,6 +5348,7 @@ body:not(.mn-msg-phone) #mnCreatePage { display: none !important; }
       }).join('');
     }
     document.getElementById('groupList').innerHTML = html;
+    renderConversationListStatus('groupList', false);
   }
 
   function openGroupChat(id) {
@@ -5710,7 +5781,7 @@ body:not(.mn-msg-phone) #mnCreatePage { display: none !important; }
 
   var announcements = [];
   var _mnAnnStatus = 'loading'; // loading | ready | error
-  var _mnAnnError = '';
+  var _mnAnnHasLoaded = false;
 
   function formatDate(dateStr) {
     var d = new Date(dateStr);
@@ -5734,6 +5805,24 @@ body:not(.mn-msg-phone) #mnCreatePage { display: none !important; }
     return map[cat] || { bg: 'var(--card-bg-hover)', color: 'var(--color-on-surface-variant)', label: MN_ANNOUNCEMENTS.label(cat) };
   }
 
+  function renderAnnouncementStatus() {
+    var status = document.getElementById('mnAnnStatus');
+    var list = document.getElementById('announceList');
+    status.hidden = _mnAnnStatus === 'ready';
+    if (status.hidden) {
+      status.replaceChildren();
+      list.removeAttribute('aria-busy');
+      return;
+    }
+    if (_mnAnnStatus === 'loading') list.setAttribute('aria-busy', 'true');
+    else list.removeAttribute('aria-busy');
+    var message = _mnAnnStatus === 'loading'
+      ? T('messages.ann.loading') || 'Loading announcements…'
+      : T('messages.ann.loadFail') || 'Failed to load announcements';
+    setMessageSourceStatus(status, _mnAnnStatus, message);
+    status.lastElementChild.id = _mnAnnStatus === 'loading' ? 'mnAnnLoading' : 'mnAnnError';
+  }
+
   function renderAnnouncements(filter) {
     var cat = filter || activeCategory;
     var countEl = document.getElementById('announceCount');
@@ -5742,25 +5831,9 @@ body:not(.mn-msg-phone) #mnCreatePage { display: none !important; }
       button.textContent = MN_ANNOUNCEMENTS.label(button.dataset.annLabel);
     });
 
-    if (_mnAnnStatus === 'loading') {
-      if (countEl) countEl.textContent = '';
-      if (listEl) listEl.innerHTML =
-        '<div id="mnAnnLoading" class="card mn-ann-state" role="status" aria-live="polite" style="text-align:center;padding:var(--space-xl)">' +
-          '<span class="material-symbols-outlined" style="font-size:40px;color:var(--color-outline-variant);margin-bottom:8px">hourglass_top</span>' +
-          '<p style="color:var(--color-outline)">' + (T('messages.ann.loading') || "Loading announcements…") + '</p>' +
-        '</div>';
-      return;
-    }
-
-    if (_mnAnnStatus === 'error') {
-      if (countEl) countEl.textContent = '';
-      if (listEl) listEl.innerHTML =
-        '<div id="mnAnnError" class="card mn-ann-state" role="alert" style="text-align:center;padding:var(--space-xl)">' +
-          '<span class="material-symbols-outlined" style="font-size:40px;color:var(--color-outline-variant);margin-bottom:8px">cloud_off</span>' +
-          '<p style="color:var(--color-on-surface);font-weight:600;margin-bottom:4px">' + (T('messages.ann.loadFail') || "Failed to load announcements") + '</p>' +
-          '<p style="color:var(--color-outline);margin-bottom:var(--space-md)">' + (T('messages.ann.retryHint') || "Check your connection and try again, or come back later.") + '</p>' +
-          '<button type="button" data-mn-ann-retry class="mn-ann-retry" style="min-height:44px;padding:10px 18px;border-radius:999px;border:1px solid var(--msg-border-soft, rgba(34,34,62,.12));background:var(--card-bg);color:var(--color-on-surface);font-weight:600;cursor:pointer">' + (T('messages.ann.retry') || "Retry") + '</button>' +
-        '</div>';
+    renderAnnouncementStatus();
+    if (!_mnAnnHasLoaded) {
+      countEl.textContent = '';
       return;
     }
 
@@ -6024,7 +6097,8 @@ body:not(.mn-msg-phone) #mnCreatePage { display: none !important; }
   }
 
   function renderFilteredAnnouncements(filtered) {
-    if (_mnAnnStatus !== 'ready') { renderAnnouncements(); return; }
+    if (!_mnAnnHasLoaded) { renderAnnouncements(); return; }
+    renderAnnouncementStatus();
     if (!announcements.length) { renderAnnouncements(); return; }
     var pluralSfx2 = T('messages.ann.plural');
     if (pluralSfx2 === null) pluralSfx2 = 's';
@@ -6118,12 +6192,17 @@ body:not(.mn-msg-phone) #mnCreatePage { display: none !important; }
     });
   }
 
+  function readMessageSource(path) {
+    if (window.MN_SourceArea) return MN_SourceArea.read(path);
+    return MN_API.get(path);
+  }
+
   var _cloudMsgSeq = 0;
-  function _openCloudChatAfterList(id, seq) {
+  function _openCloudChatAfterList(id, seq, retrying) {
     if (seq !== _cloudMsgSeq) return;
     if (!prepareChatView(id)) { setChatLoadState(id, 'error'); return; }
-    setChatLoadState(id, 'loading');
-    MN_API.get('/conversations/' + encodeURIComponent(id) + '/messages').then(function(res) {
+    setChatLoadState(id, 'loading', retrying);
+    return readMessageSource('/conversations/' + encodeURIComponent(id) + '/messages').then(function(res) {
       // 竞态保护：用户已切到其它会话时，丢弃过期响应
       if (seq !== _cloudMsgSeq || activeChat !== id) return;
       if (!res.ok || !res.data || !Array.isArray(res.data.messages)) {
@@ -6131,23 +6210,22 @@ body:not(.mn-msg-phone) #mnCreatePage { display: none !important; }
         return;
       }
       mockMessages[id] = res.data.messages.map(adaptCloudMessage);
-      renderOpenChat(id);
+      storeSupportCards(id, res.data.messages);
+      renderOpenChat(id, retrying);
+      _tdmDecorate(id);
     });
   }
-  function openCloudChat(id) {
+  function openCloudChat(id, retrying) {
     var seq = ++_cloudMsgSeq;
-    if (pendingFile && pendingFile.source === 'private') cancelFilePreview();
+    if (!retrying && pendingFile && pendingFile.source === 'private') cancelFilePreview();
     if (!prepareChatView(id)) {
       // 搜索新建的 DM：侧栏尚未合并该会话，先拉列表再加载（避免空白/无头部）
-      var p = refreshCloudChat();
-      if (p && typeof p.then === 'function') {
-        p.then(function () { _openCloudChatAfterList(id, seq); }, function () { _openCloudChatAfterList(id, seq); });
-      } else {
-        setTimeout(function () { _openCloudChatAfterList(id, seq); }, 400);
-      }
-      return;
+      setChatLoadState(id, 'loading', retrying);
+      return refreshCloudChat({ listOnly: true }).then(function () {
+        return _openCloudChatAfterList(id, seq, retrying);
+      });
     }
-    _openCloudChatAfterList(id, seq);
+    return _openCloudChatAfterList(id, seq, retrying);
   }
   // ═══ v0.2.62.0 官方支持会话：结构化卡/满意度/申诉（服务端权威，本地仅提交）═══
   var _tdmCards = {};         // convId -> { mid: {type,payload,answer} }
@@ -6158,28 +6236,12 @@ body:not(.mn-msg-phone) #mnCreatePage { display: none !important; }
   function _tdmE(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function _tdmApi(path, body) { return MN_API.post(path, body); }
 
-  var _tdmOrigOpenCloudChat = openCloudChat;
-  openCloudChat = function (id) {
-    _tdmOrigOpenCloudChat(id);
-    _tdmLoad(id);
-  };
-
-  function _tdmLoad(convId) {
-    if (!convId) return;
-    MN_API.get('/conversations').then(function (res) {
-      if (res.ok && res.data) {
-        (res.data.conversations || []).forEach(function (cv) { if (cv.kind === 'support' && cv.ticketId) _tdmTicketByConv[cv.id] = cv.ticketId; });
-      }
+  function storeSupportCards(convId, messages) {
+    var map = {};
+    messages.forEach(function (m) {
+      if (m.card) map[m.id] = { type: m.card.type, payload: m.card.payload || {}, answer: m.cardAnswer || null };
     });
-    MN_API.get('/conversations/' + convId + '/messages').then(function (res) {
-      if (!res.ok || !res.data) return;
-      var map = {};
-      (res.data.messages || []).forEach(function (m) {
-        if (m.card) map[m.id] = { type: m.card.type, payload: m.card.payload || {}, answer: m.cardAnswer || null };
-      });
-      _tdmCards[convId] = map;
-      _tdmDecorate(convId);
-    });
+    _tdmCards[convId] = map;
   }
 
   function _tdmDecorate(convId) {
@@ -6195,7 +6257,7 @@ body:not(.mn-msg-phone) #mnCreatePage { display: none !important; }
       if (!mid) continue;
       kids[i].setAttribute('data-tdm-mid', mid);
       var card = map[mid];
-      if (card && !_tdmBound[mid]) {
+      if (card && (!_tdmBound[mid] || !kids[i].querySelector('.tdm-card'))) {
         _tdmBound[mid] = true;
         _tdmInjectCard(kids[i], mid, card, convId);
       }
@@ -6435,31 +6497,93 @@ body:not(.mn-msg-phone) #mnCreatePage { display: none !important; }
     });
   }
 
-  function refreshCloudChat() {
-    return MN_API.get('/conversations').then(function(res) {
-      if (!res.ok || !res.data) return;
+  var cloudListPhase = 'idle';
+  var cloudListRun;
+  var cloudListActions = {};
+
+  function renderConversationListStatus(id, replaceEmpty) {
+    var list = document.getElementById(id);
+    var status = list.querySelector(':scope > [data-mn-source-state]');
+    if (cloudListPhase !== 'loading' && cloudListPhase !== 'error') {
+      status?.remove();
+      return false;
+    }
+    if (!status) {
+      status = document.createElement('div');
+      status.className = 'mn-source-state mn-msg-source-note';
+    }
+    var text = cloudListPhase === 'loading'
+      ? T('messages.chat.loading') || 'Loading messages…'
+      : T('messages.chat.loadFail') || 'Failed to load messages. Please try again later.';
+    setMessageSourceStatus(status, cloudListPhase, text);
+    if (replaceEmpty) list.replaceChildren(status);
+    else if (!status.isConnected) list.prepend(status);
+    return true;
+  }
+
+  function setCloudListState(phase, retrying) {
+    cloudListPhase = phase;
+    ['conversationList', 'groupList'].forEach(function (id) {
+      var list = document.getElementById(id);
+      if (phase === 'loading') list.setAttribute('aria-busy', 'true');
+      else list.removeAttribute('aria-busy');
+      if (window.MN_SourceArea) {
+        if (!cloudListActions[id]) {
+          var toolbar = document.querySelector('[data-mn-source-actions="' + id + '"]');
+          cloudListActions[id] = MN_SourceArea.action(id, {
+            iconOnly: true,
+            onRetry: function () {
+              if (cloudListPhase === 'error') refreshCloudChat({ listOnly: true });
+            }
+          });
+          toolbar.append(cloudListActions[id].button);
+        }
+        cloudListActions[id].update(phase, retrying);
+      }
+      renderConversationListStatus(id, !(id === 'conversationList' ? conversations.length : groups.length));
+    });
+  }
+
+  function refreshCloudChat(options) {
+    if (cloudListRun) return cloudListRun;
+    if (cloudListPhase !== 'ready') setCloudListState('loading', cloudListPhase === 'error');
+    cloudListRun = readMessageSource('/conversations').then(function(res) {
+      if (!res.ok || !res.data || !Array.isArray(res.data.conversations)) {
+        setCloudListState('error');
+        return;
+      }
+      setCloudListState('ready');
       // v10.28.51.0：群聊分流——DM 列表只吃 dm；kind='group' 进群侧栏（mergeCloudGroups）
-      var list = res.data.conversations || [];
+      var list = res.data.conversations;
       mergeCloudConversations(list.filter(function(cv) { return cv.kind !== 'group'; }));
       mergeCloudGroups(list.filter(function(cv) { return cv.kind === 'group'; }));
       renderConversationList();
+      if (options?.listOnly) return;
       // 打开中的云端会话：拉新消息，有变化才重渲（不打断输入框）
       if (activeChat && cloudConvs[activeChat]) {
-        MN_API.get('/conversations/' + activeChat + '/messages').then(function(r2) {
-          if (!r2.ok || !r2.data) return;
+        var id = activeChat;
+        var seq = _cloudMsgSeq;
+        MN_API.get('/conversations/' + encodeURIComponent(id) + '/messages').then(function(r2) {
+          if (id !== activeChat || seq !== _cloudMsgSeq || chatLoadPhase === 'loading') return;
+          if (!r2.ok || !r2.data || !Array.isArray(r2.data.messages)) return;
           var fresh = r2.data.messages.map(adaptCloudMessage);
-          var cur = mockMessages[activeChat] || [];
-          var changed = fresh.length !== cur.length;
+          var cur = mockMessages[id] || [];
+          var changed = chatLoadPhase === 'error' || fresh.length !== cur.length;
           if (!changed && fresh.length) {
             changed = fresh[fresh.length - 1]._mid !== cur[cur.length - 1]._mid;
           }
           if (changed) {
-            mockMessages[activeChat] = fresh;
-            renderOpenChat(activeChat);
+            mockMessages[id] = fresh;
+            storeSupportCards(id, r2.data.messages);
+            renderOpenChat(id, true);
+            _tdmDecorate(id);
           }
         });
       }
+    }).finally(function () {
+      cloudListRun = null;
     });
+    return cloudListRun;
   }
 
   function initCloudDMs() {
@@ -7718,53 +7842,51 @@ setTimeout(function () { var b = document.body; if (b) b.classList.remove('pre-s
   // 服务端公告源：历史记录和员工新发布的公告复用同一列表。
   var mnxAnnouncementLocale;
   var mnxAnnouncementRequest = 0;
-  function mnxLoadAnnouncements() {
+  var mnxAnnouncementAction = window.MN_SourceArea?.action('announceList', {
+    onRetry: function () {
+      if (_mnAnnStatus === 'error') mnxLoadAnnouncements(true);
+    }
+  });
+  if (mnxAnnouncementAction) {
+    document.querySelector('[data-mn-source-actions="announceList"]').append(mnxAnnouncementAction.button);
+  }
+  function setMnxAnnouncementPhase(phase, retrying) {
+    _mnAnnStatus = phase;
+    mnxAnnouncementAction?.update(phase, retrying);
+    renderAnnouncementStatus();
+  }
+  function mnxLoadAnnouncements(retrying) {
     var locale = MN_ANNOUNCEMENTS.siteLocale();
     mnxAnnouncementLocale = locale;
     var request = ++mnxAnnouncementRequest;
     var localeQuery = '?locale=' + encodeURIComponent(locale);
-    _mnAnnStatus = 'loading';
-    _mnAnnError = '';
-    try { renderAnnouncements(); } catch (e) {}
+    setMnxAnnouncementPhase('loading', retrying);
     if (!window.MN_API || typeof window.MN_API.get !== 'function') {
-      _mnAnnStatus = 'error'; _mnAnnError = 'unavailable';
-      try { renderAnnouncements(); } catch (e) {}
+      setMnxAnnouncementPhase('error');
       return;
     }
     var requestedId = new URLSearchParams(window.location.search).get('announcement');
-    window.MN_API.get('/announcements' + localeQuery).then(async function (res) {
+    return readMessageSource('/announcements' + localeQuery).then(async function (res) {
       if (!res || !res.ok || !res.data || !Array.isArray(res.data.announcements)) {
         throw new Error('BAD_ANNOUNCEMENTS_RESPONSE');
       }
       var rows = res.data.announcements;
       if (requestedId && !rows.some(function (item) { return item.id === requestedId; })) {
-        var match = await window.MN_API.get('/announcements/' + encodeURIComponent(requestedId) + localeQuery);
+        var match = await readMessageSource('/announcements/' + encodeURIComponent(requestedId) + localeQuery);
         if (match && match.ok && match.data && match.data.announcement) rows = [match.data.announcement].concat(rows);
       }
       if (request !== mnxAnnouncementRequest) return;
       announcementTranslations.clear();
       announcements = rows.map(mnxMapServerAnnouncement);
       if (requestedId && announcements.some(function (item) { return item.id === requestedId; })) expandedAnnounce = requestedId;
-      _mnAnnStatus = 'ready';
-      _mnAnnError = '';
+      _mnAnnHasLoaded = true;
+      setMnxAnnouncementPhase('ready');
       try { mnxApplyAnnounceSearch(); } catch (e) { try { renderAnnouncements(activeCategory); } catch (e2) {} }
     }).catch(function () {
       if (request !== mnxAnnouncementRequest) return;
-      _mnAnnStatus = 'error';
-      _mnAnnError = 'load_failed';
-      try { renderAnnouncements(); } catch (e) {}
+      setMnxAnnouncementPhase('error');
     });
   }
-  (function () {
-    if (document.__mnAnnRetryBound) return;
-    document.__mnAnnRetryBound = true;
-    document.addEventListener('click', function (e) {
-      var btn = e.target && e.target.closest ? e.target.closest('[data-mn-ann-retry]') : null;
-      if (!btn) return;
-      e.preventDefault();
-      mnxLoadAnnouncements();
-    });
-  })();
   MN_I18N.onChange(function () {
     if (mnxAnnouncementLocale !== MN_ANNOUNCEMENTS.siteLocale()) mnxLoadAnnouncements();
   });

@@ -35,6 +35,7 @@
 .mn-source-action:enabled .mn-source-spinner,
 .mn-source-action:disabled .mn-source-retry-icon,
 [data-mn-source-state="error"] .mn-source-spinner,
+.mn-source-action-icon-only .mn-source-caption,
 [data-mn-source-card] .mn-source-caption { display: none; }
 .mn-source-state {
   display: flex;

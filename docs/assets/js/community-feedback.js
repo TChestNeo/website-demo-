@@ -45,9 +45,12 @@
   const status = document.getElementById('ccf-status');
   const nav = workspace.querySelector('.ccf-nav');
   const badge = document.getElementById('ccf-badge');
+  const retryView = window.MN_SourceArea?.action('ccf-content', { onRetry: () => render({ retrying: true }) });
+  if (retryView) workspace.querySelector('[data-mn-source-actions="ccf-content"]').append(retryView.button);
   let access;
   let catalog;
   let viewGeneration = 0;
+  let failedGeneration = -1;
   let nextFieldId = 0;
   let filters = { page: 1 };
 
@@ -173,6 +176,7 @@
 
   function openGate(code) {
     nav.hidden = true;
+    retryView?.update('idle');
     message('');
     content.setAttribute('aria-busy', 'false');
     const box = card(code === 401 ? t('login_required') : t('forbidden'));
@@ -198,17 +202,24 @@
   function loadFailure(result, retry = render) {
     content.setAttribute('aria-busy', 'false');
     message(fail(result), true);
+    if (retryView && retry === render) {
+      failedGeneration = viewGeneration;
+      retryView.update('error');
+      content.replaceChildren();
+      return;
+    }
     const controls = element('div', null, 'ccf-actions');
     controls.append(button(t('retry'), retry));
     content.replaceChildren(controls);
   }
 
-  function render() {
+  function render({ retrying = false } = {}) {
     const match = /^#feedback\/(CCF-\d+)$/.exec(location.hash);
     const hash = location.hash.slice(1);
     const route = ['feedback', 'new', 'community', 'notifications'].includes(hash) ? hash : 'feedback';
     const generation = ++viewGeneration;
     if (!access?.eligible) return openGate(403);
+    retryView?.update('loading', retrying);
     for (const link of nav.querySelectorAll('a')) {
       if (link.hash === '#' + route) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
@@ -221,7 +232,9 @@
         route === 'notifications' ? notifications(generation) :
           route === 'community' ? community(generation) : listFeedback(generation);
     Promise.resolve(views).then(() => {
-      if (generation === viewGeneration) content.setAttribute('aria-busy', 'false');
+      if (generation !== viewGeneration) return;
+      content.setAttribute('aria-busy', 'false');
+      if (failedGeneration !== generation) retryView?.update('ready');
     }).catch(() => {
       if (generation === viewGeneration) loadFailure({ status: 0 });
     });
