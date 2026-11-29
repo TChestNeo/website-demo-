@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="mn-admin-version" content="0.1.5.4" />
+  <title>M.NationWorld Control Room</title>
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261018">
+  <link rel="apple-touch-icon-precomposed" href="/apple-touch-icon.png?v=20261018">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="M.NationWorld">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234648D4'/%3E%3Ctext x='16' y='22' font-size='15' fill='white' text-anchor='middle' font-family='sans-serif'%3EMN%3C/text%3E%3C/svg%3E">
+  <script src="/admin/assets/theme-init.js"></script>
+  <link rel="stylesheet" href="/admin/assets/admin.css?v=0154" />
+  <!-- 复用站点级 i18n（12 语言字典 + t()）与 API 基础（同源 cookie） -->
+  <script src="/assets/js/i18n.js"></script>
+  <script src="/assets/i18n/common.i18n.js"></script>
+  <script src="/assets/i18n/staff-extra.i18n.js"></script>
+  <script src="/assets/i18n/staff-finance.i18n.js"></script>
+  <script src="/assets/js/site-config.js"></script>
+  <script src="/assets/js/api.js"></script>
+</head>
+<body>
+  <div id="root"></div>
+  <noscript>Control Room requires JavaScript. Legacy admin entry: <a href="/legacy.html">legacy.html</a></noscript>
+  <div id="cr-fallback" style="display:none;padding:24px;font:14px system-ui,sans-serif;">
+    <p data-i18n-html="cr.fallback">Control Room failed to load. Fall back to the legacy admin: <a href="/legacy.html"><span data-i18n="cr.openLegacy">Open legacy admin</span></a></p>
+  </div>
+  <script>
+    // React 未挂载时的可见回退入口（资源 404/JS 失败均可被用户看见，不白屏无出路）
+    setTimeout(function () {
+      var root = document.getElementById('root');
+      if (root && root.childElementCount === 0) {
+        document.getElementById('cr-fallback').style.display = 'block';
+      }
+    }, 6000);
+  </script>
+  <script>MN_I18N.apply();</script>
+  <script type="module" src="/admin/assets/admin.js?v=0154"></script>
+</body>
+</html>
