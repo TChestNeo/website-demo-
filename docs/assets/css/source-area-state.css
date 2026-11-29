@@ -1,0 +1,67 @@
+.mn-source-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.mn-source-heading > :first-child { min-width: 0; }
+[data-mn-source-actions] { flex: none; margin-inline-start: auto; }
+[data-mn-source-actions]:not(:has(button:not([hidden]))) { display: none; }
+.mn-source-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-on-surface-variant, #5b616b);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.mn-source-action[hidden] { display: none; }
+.mn-source-action:disabled { opacity: .65; cursor: progress; }
+.mn-source-action:is(:hover, :active, :focus-visible):enabled {
+  background: var(--color-surface-container-high, rgba(110, 110, 120, .13));
+  color: var(--color-on-surface, #171820);
+}
+.mn-source-action:focus-visible { outline: 2px solid var(--color-primary, #4648d4); outline-offset: 2px; }
+.mn-source-retry-icon { font-size: 19px; }
+.mn-source-action:enabled .mn-source-spinner,
+.mn-source-action:disabled .mn-source-retry-icon,
+[data-mn-source-state="error"] .mn-source-spinner,
+[data-mn-source-card] .mn-source-caption { display: none; }
+.mn-source-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  grid-column: 1 / -1;
+  min-height: 40px;
+  padding: 8px 0;
+  color: var(--color-on-surface-variant, #5b616b);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.mn-source-spinner {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: mn-source-spin .7s linear infinite;
+}
+@keyframes mn-source-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .mn-source-spinner { animation: none; } }
+@media (any-pointer: coarse), (max-width: 767px) {
+  .mn-source-action { min-width: 44px; min-height: 44px; }
+}
+body.pre-stagger .mn-source-state, body.pre-stagger .card:has(.mn-source-state) {
+  opacity: 1 !important;
+  visibility: visible !important;
+}

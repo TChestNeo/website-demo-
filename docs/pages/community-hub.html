@@ -2922,12 +2922,15 @@ html[data-accent="mono"] .settings-menu-item.active { background: rgba(118, 117,
         <span class="material-symbols-outlined">search</span>
         <input id="communitySearch" type="search" placeholder="Search topics..." data-i18n-placeholder="hub.search.placeholder" autocomplete="off" aria-label="Search community posts and topics">
       </div>
+      <span data-mn-source-actions="feedRetryStatus"></span>
     </div>
 
     <div class="community-hub-layout" style="display:grid;grid-template-columns:1fr 300px;gap:var(--space-md)">
       <!-- Feed -->
-      <div id="feedContent" data-mn-source-area data-mn-source-label="Feed" style="display:flex;flex-direction:column;gap:var(--space-sm)"><div class="mn-source-state" data-mn-source-state="loading" role="status" aria-live="polite"><span class="mn-source-spinner" aria-hidden="true"></span><span>Loading…</span></div></div>
-
+      <div style="min-width:0">
+        <div id="feedRetryStatus"></div>
+        <div id="feedContent" style="display:flex;flex-direction:column;gap:var(--space-sm)"></div>
+      </div>
       <!-- Right sidebar -->
       <div style="display:flex;flex-direction:column;gap:var(--space-md)">
         <!-- Premium Card -->
@@ -2948,18 +2951,20 @@ html[data-accent="mono"] .settings-menu-item.active { background: rgba(118, 117,
         </div>
         <!-- Discovery Hub -->
         <div class="card" id="discoveryHub">
-          <h3 class="label-md" style="margin-bottom:var(--space-sm)" data-i18n="hub.discovery.title">Discovery Hub</h3>
+          <div class="mn-source-heading"><h3 class="label-md" style="margin-bottom:var(--space-sm)" data-i18n="hub.discovery.title">Discovery Hub</h3><span data-mn-source-actions="discoveryRetryStatus"></span></div>
           <div class="subnav" data-slider style="margin-bottom:var(--space-sm)" id="discoveryTabs">
             <a class="subnav-pill active" data-dtab="topics" data-i18n="hub.discovery.topics">Topics</a>
             <a class="subnav-pill" data-dtab="channels" data-i18n="hub.discovery.channels">Channels</a>
           </div>
-          <div id="discoveryList" data-mn-source-area data-mn-source-label="Discovery" style="display:flex;flex-direction:column;gap:4px"><div class="mn-source-state" data-mn-source-state="loading" role="status" aria-live="polite"><span class="mn-source-spinner" aria-hidden="true"></span><span>Loading…</span></div></div>
+          <div id="discoveryRetryStatus"></div>
+          <div id="discoveryList" style="display:flex;flex-direction:column;gap:4px"></div>
         </div>
 
         <!-- Trending -->
         <div class="card">
-          <h3 class="label-md" style="margin-bottom:var(--space-sm)" data-i18n="hub.trending">Trending</h3>
-          <div id="trendingList" data-mn-source-area data-mn-source-label="Trending" style="display:flex;flex-direction:column;gap:4px"><div class="mn-source-state" data-mn-source-state="loading" role="status" aria-live="polite"><span class="mn-source-spinner" aria-hidden="true"></span><span>Loading…</span></div></div>
+          <div class="mn-source-heading"><h3 class="label-md" style="margin-bottom:var(--space-sm)" data-i18n="hub.trending">Trending</h3><span data-mn-source-actions="trendingRetryStatus"></span></div>
+          <div id="trendingRetryStatus"></div>
+          <div id="trendingList" style="display:flex;flex-direction:column;gap:4px"></div>
         </div>
       </div>
     </div>
@@ -2978,7 +2983,8 @@ html[data-accent="mono"] .settings-menu-item.active { background: rgba(118, 117,
 <script src="../assets/js/pricing.js"></script>
 <script src="../assets/js/subnav.js"></script>
 <script src="../assets/js/report.js"></script>
-<script src="../assets/js/source-area-state.js"></script>
+<link rel="stylesheet" href="../assets/css/source-area-state.css">
+<script src="../assets/js/source-area-state.js?v=2"></script>
 <script>
   // v0.2.54.0 i18n：惰性翻译取词（i18n.js 加载前返回 null → 原文兜底，天然零报错）
   function T(k) { return (window.MN_I18N && window.MN_I18N.t(k)) || null; }
@@ -2994,7 +3000,6 @@ html[data-accent="mono"] .settings-menu-item.active { background: rgba(118, 117,
   var communitySearchQuery = '';
   var cloudFeed = [];    // 关注流真帖（following tab）
   var cloudTopics = [];  // 真话题（topic tab + 发现中心 + 热门共用）
-  var backendDown = false; // 已登录但后端不可达 → 离线卡（绝不回退假数据，也不给登录用户看「去登录」）
   var LOGIN_URL = '../signup-and-login.html'; // 58.17 following 同款裸链入口
 
   function relativeTime(iso) {
@@ -3060,14 +3065,6 @@ html[data-accent="mono"] .settings-menu-item.active { background: rgba(118, 117,
       '<p style="font-weight:600;font-size:var(--fs-body-lg);margin:12px 0 4px">' + (T('hub.loginCta.title') || "Log in to see community updates") + '</p>' +
       '<p class="label-sm" style="color:var(--color-outline);margin:0 0 16px">' + (T('hub.loginCta.desc') || "Log in to browse real community activity, join discussions and interact") + '</p>' +
       '<button type="button" class="btn btn-primary btn-sm" onclick="window.location.href=\'' + LOGIN_URL + '\'">' + (T('hub.loginCta.btn') || "Go to Login") + '</button>' +
-    '</div>';
-  }
-
-  // v0.2.58.24 离线卡（已登录但后端不可达——绝不回退假数据，也不给登录用户看「去登录」；58.17 离线卡纪律）
-  function hubOfflineCardHtml() {
-    return '<div class="card" id="hubOfflineCard" style="text-align:center;padding:32px 20px;display:flex;flex-direction:column;align-items:center">' +
-      '<span class="material-symbols-outlined" style="font-size:40px;color:var(--color-outline)">cloud_off</span>' +
-      '<p style="font-weight:600;font-size:var(--fs-body-lg);margin:12px 0 4px">' + (T('hub.offline') || "Cannot reach the server, please check your network and retry") + '</p>' +
     '</div>';
   }
 
@@ -3485,26 +3482,53 @@ html[data-accent="mono"] .settings-menu-item.active { background: rgba(118, 117,
     return html + '</div>';
   }
 
+  var feedReady = {};
+  var discoveryTopics = null;
+  var trendingTopics = null;
+  var pendingLists = new Map();
+
+  function readList(path) {
+    if (!pendingLists.has(path)) {
+      pendingLists.set(path, MN_SourceArea.read(path).finally(function () { pendingLists.delete(path); }));
+    }
+    return pendingLists.get(path);
+  }
+
+  async function readFeed(tab, background = false) {
+    var path = tab === 'topic' ? '/social/topics' : tab === 'following' ? '/social/feed' : '/social/posts';
+    var result = await readList(path);
+    var items = tab === 'topic' ? result.data?.topics : result.data?.posts;
+    if (!result.ok || !Array.isArray(items)) return;
+    return function () {
+      if (!cloudMode) return;
+      feedReady[tab] = true;
+      if (tab === 'topic') cloudTopics = items;
+      else if (tab === 'following') cloudFeed = items;
+      else cloudPosts = items;
+      if (!background && currentTab === tab) renderFeed(true);
+    };
+  }
+
   function refreshCloudFeed() {
     if (!cloudMode) return;
-    // v0.2.58.24 三端点并行；各到达按 currentTab 门控 renderFeed（防切 tab 误清 composer）；
-    //   topics 到达恒刷新发现中心+热门（无输入态可毁的不对称设计保留）
-    MN_API.get('/social/posts').then(function (r) {
-      if (r.ok && r.data && Array.isArray(r.data.posts)) { cloudPosts = r.data.posts; if (currentTab === 'recommend') renderFeed(); }
-    });
-    MN_API.get('/social/feed').then(function (r) {
-      if (r.ok && r.data && Array.isArray(r.data.posts)) { cloudFeed = r.data.posts; if (currentTab === 'following') renderFeed(); }
-    });
-    MN_API.get('/social/topics').then(function (r) {
-      if (r.ok && r.data && Array.isArray(r.data.topics)) { cloudTopics = r.data.topics; if (currentTab === 'topic') renderFeed(); renderDiscovery(); renderTrending(); }
-    });
+    MN_SourceArea.load('feedRetryStatus', currentTab);
+    for (var tab of ['recommend', 'following']) if (tab !== currentTab) {
+      readFeed(tab, true).then(function (render) { if (render) render(); });
+    }
+    if (currentDiscoveryTab === 'topics') MN_SourceArea.load('discoveryRetryStatus');
+    MN_SourceArea.load('trendingRetryStatus');
   }
 
   function initCloudFeed() {
     if (!cloudMode) return; // v0.2.58.24 同步门已判：访客/demo 零 API（连 probe 都不发）
     MN_API.probe().then(function (up) {
-      if (!up) { backendDown = true; renderFeed(); renderDiscovery(); renderTrending(); return; } // 后端不可达 → 离线卡（绝不回退假数据）
-      backendDown = false;
+      if (!cloudMode) return;
+      if (!up) {
+        MN_SourceArea.fail('feedRetryStatus', currentTab);
+        if (currentDiscoveryTab === 'topics') MN_SourceArea.fail('discoveryRetryStatus');
+        MN_SourceArea.fail('trendingRetryStatus');
+        return;
+      }
       refreshCloudFeed();
       setInterval(refreshCloudFeed, 60000);
     });
@@ -3515,18 +3539,18 @@ html[data-accent="mono"] .settings-menu-item.active { background: rgba(118, 117,
   window.addEventListener('mn:unauthorized', function () {
     cloudMode = false;
     cloudPosts = []; cloudFeed = []; cloudTopics = [];
+    feedReady = {};
+    discoveryTopics = null;
+    trendingTopics = null;
+    for (var id of ['feedRetryStatus', 'discoveryRetryStatus', 'trendingRetryStatus']) MN_SourceArea.reset(id);
     renderFeed(); renderDiscovery(); renderTrending();
   });
 
-  function renderFeed() {
+  function renderFeed(preserveComposer = false) {
     // v0.2.58.24 演示样本全移除：访客/demo 账号（或会话失效整流）→ 登录引导卡；已登录但后端不可达 → 离线卡（非引导卡）
     if (!cloudMode) {
       document.getElementById('feedContent').innerHTML = hubLoginCardHtml();
       return; // 短路在 SlatiTilt/绑定之前——访客零 composer 绑定、零 API
-    }
-    if (backendDown) {
-      document.getElementById('feedContent').innerHTML = hubOfflineCardHtml();
-      return; // 已登录+后端不可达 → 离线卡（绝不回退假数据、不诱导去登录）
     }
     var items = [];
     if (currentTab === 'recommend') items = cloudPosts.map(cloudPostItem);
@@ -3539,7 +3563,10 @@ html[data-accent="mono"] .settings-menu-item.active { background: rgba(118, 117,
         });
       });
     }
-    var html = (currentTab === 'recommend') ? composerHtml() : '';
+    var feed = document.getElementById('feedContent');
+    var oldComposer = currentTab === 'recommend' && preserveComposer && feed.firstElementChild?.querySelector('#postComposer')
+      ? feed.firstElementChild : null;
+    var html = (currentTab === 'recommend' && !oldComposer) ? composerHtml() : '';
     if (currentTab === 'topic') {
       var visibleTopics = query ? cloudTopics.filter(function (topic) {
         return [topic.name, topic.description, topic.slug].some(function (value) {
@@ -3580,11 +3607,17 @@ html[data-accent="mono"] .settings-menu-item.active { background: rgba(118, 117,
         '</div>';
     });
     // v0.2.58.24 三 tab 统一空态（recommend 空态=原提示串保留；following/topic 各自引导）
-    if (currentTab === 'topic') { if (!(query ? visibleTopics.length : cloudTopics.length)) html += feedEmptyHtml(); }
-    else if (!items.length) html += feedEmptyHtml();
-    document.getElementById('feedContent').innerHTML = html;
-    // v0.2.59.x 发布身份下拉渲染后填充团队选项（composer 可能刚重建）
-    setTimeout(function () { try { refreshPostIdentity(); } catch (e) {} }, 0);
+    if (feedReady[currentTab]) {
+      if (currentTab === 'topic') { if (!(query ? visibleTopics.length : cloudTopics.length)) html += feedEmptyHtml(); }
+      else if (!items.length) html += feedEmptyHtml();
+    }
+    if (oldComposer) {
+      while (oldComposer.nextSibling) oldComposer.nextSibling.remove();
+      feed.insertAdjacentHTML('beforeend', html);
+    } else {
+      feed.innerHTML = html;
+      if (currentTab === 'recommend') setTimeout(function () { try { refreshPostIdentity(); } catch (e) {} }, 0);
+    }
     if (window.SlatiTilt) SlatiTilt.init(document.querySelectorAll('.tilt-container'));
     closeLightbox(); // v0.2.16.0 重渲染清掉卡片 DOM，先关灯箱防悬空
     // v0.2.16.0 媒体瓦片 → 灯箱（每个网格闭包持自己的 URL 列表，src 反推零耦合）
@@ -3598,42 +3631,44 @@ html[data-accent="mono"] .settings-menu-item.active { background: rgba(118, 117,
         tile.addEventListener('click', function (e) { e.stopPropagation(); openLightbox(urls, i); }); // v0.2.17.0 挡整卡跳转
       });
     });
-    // 发帖 + 举报绑定（每次重渲染后重新挂）
-    var submitBtn = document.getElementById('postSubmit');
-    if (submitBtn) submitBtn.addEventListener('click', submitCloudPost);
-    // 输入栏自适长（v0.2.14.0）：不可手拽（resize:none）、随文字长高、max-height 封顶后滚轮内滑；基线=rows=3 高度，只长不缩
-    var composer = document.getElementById('postComposer');
-    if (composer) {
-      composer.placeholder = phText(phIdxNow()); // v0.2.15.8 30 分钟一档按墙钟取句（重渲染现算+边界定时器正点换）
-      armPhBoundary();
-      var baseH = composer.offsetHeight;
-      composer.addEventListener('input', function () {
-        var maxH = parseInt(getComputedStyle(this).maxHeight, 10) || 240;
-        this.style.height = 'auto';
-        // v0.2.15.3 去边框后 scrollHeight 已含全部内容高（含 padding，textarea scrollHeight ≥ clientHeight），
-        // v0.2.14.0 的 +2 边框补偿随边框移除一并去掉（保留会让短文字也 +2px 高于基线）
-        this.style.height = Math.max(baseH, Math.min(this.scrollHeight, maxH)) + 'px';
-      });
-    }
-    // 工具条 icon：上传图片/GIF 接真实上传（v0.2.16.0）；投票/表情/创办活动如实提示（未上线，不装死）
-    var tools = document.querySelectorAll('.composer-tool');
-    for (var i = 0; i < tools.length; i++) {
-      (function (tool) {
-        var action = tool.getAttribute('data-action');
-        tool.addEventListener('click', function () {
-          if (action === 'upload') { var inp1 = document.getElementById('postImgInput'); if (inp1) inp1.click(); }
-          else if (action === 'gif') { var inp2 = document.getElementById('postGifInput'); if (inp2) inp2.click(); }
-          else toastMsg((tool.getAttribute('data-tip') || '该') + (T('hub.tool.comingSoon') || " is coming soon"));
+    if (!oldComposer) {
+      // 发帖 + 举报绑定（每次重渲染后重新挂）
+      var submitBtn = document.getElementById('postSubmit');
+      if (submitBtn) submitBtn.addEventListener('click', submitCloudPost);
+      // 输入栏自适长（v0.2.14.0）：不可手拽（resize:none）、随文字长高、max-height 封顶后滚轮内滑；基线=rows=3 高度，只长不缩
+      var composer = document.getElementById('postComposer');
+      if (composer) {
+        composer.placeholder = phText(phIdxNow()); // v0.2.15.8 30 分钟一档按墙钟取句（重渲染现算+边界定时器正点换）
+        armPhBoundary();
+        var baseH = composer.offsetHeight;
+        composer.addEventListener('input', function () {
+          var maxH = parseInt(getComputedStyle(this).maxHeight, 10) || 240;
+          this.style.height = 'auto';
+          // v0.2.15.3 去边框后 scrollHeight 已含全部内容高（含 padding，textarea scrollHeight ≥ clientHeight），
+          // v0.2.14.0 的 +2 边框补偿随边框移除一并去掉（保留会让短文字也 +2px 高于基线）
+          this.style.height = Math.max(baseH, Math.min(this.scrollHeight, maxH)) + 'px';
         });
-      })(tools[i]);
+      }
+      // 工具条 icon：上传图片/GIF 接真实上传（v0.2.16.0）；投票/表情/创办活动如实提示（未上线，不装死）
+      var tools = document.querySelectorAll('.composer-tool');
+      for (var i = 0; i < tools.length; i++) {
+        (function (tool) {
+          var action = tool.getAttribute('data-action');
+          tool.addEventListener('click', function () {
+            if (action === 'upload') { var inp1 = document.getElementById('postImgInput'); if (inp1) inp1.click(); }
+            else if (action === 'gif') { var inp2 = document.getElementById('postGifInput'); if (inp2) inp2.click(); }
+            else toastMsg((tool.getAttribute('data-tip') || '该') + (T('hub.tool.comingSoon') || " is coming soon"));
+          });
+        })(tools[i]);
+      }
+      // v0.2.16.0 文件选择 → 逐个上传；待传预览行渲染
+      var imgInp = document.getElementById('postImgInput');
+      var gifInp = document.getElementById('postGifInput');
+      if (imgInp) imgInp.addEventListener('change', function () { handleFilePick(imgInp.files); imgInp.value = ''; });
+      if (gifInp) gifInp.addEventListener('change', function () { handleFilePick(gifInp.files); gifInp.value = ''; });
+      renderPendingMedia();
+      updatePostSubmitState();
     }
-    // v0.2.16.0 文件选择 → 逐个上传；待传预览行渲染
-    var imgInp = document.getElementById('postImgInput');
-    var gifInp = document.getElementById('postGifInput');
-    if (imgInp) imgInp.addEventListener('change', function () { handleFilePick(imgInp.files); imgInp.value = ''; });
-    if (gifInp) gifInp.addEventListener('change', function () { handleFilePick(gifInp.files); gifInp.value = ''; });
-    renderPendingMedia();
-    updatePostSubmitState();
     if (cloudMode) {
       document.querySelectorAll('[data-cloud-post]').forEach(function (el) {
         MN_Report.mount(el, { targetType: 'post', targetId: el.getAttribute('data-cloud-post') });
@@ -3847,7 +3882,8 @@ html[data-accent="mono"] .settings-menu-item.active { background: rgba(118, 117,
     var html;
     if (!cloudMode) html = '<div class="nav-item" style="justify-content:center"><span class="label-sm" style="color:var(--color-outline)">' + (T('hub.discovery.guest') || "Log in to explore topics and channels") + '</span></div>';
     else if (currentDiscoveryTab === 'topics') {
-      html = cloudTopics.length ? cloudTopics.map(function(t) {
+      if (!discoveryTopics) { document.getElementById('discoveryList').replaceChildren(); return; }
+      html = discoveryTopics.length ? discoveryTopics.map(function(t) {
         return '<div class="nav-item" style="justify-content:space-between">' +
           '<span>' + escapeHtml(t.name) + '</span>' +
           '<span class="label-sm" style="color:var(--color-outline)">' + MN_I18N.formatNumber(Number(t.memberCount) || 0) + '</span>' +
@@ -3863,8 +3899,9 @@ html[data-accent="mono"] .settings-menu-item.active { background: rgba(118, 117,
     // v0.2.58.24 真话题热门：memberCount 降序 top5；访客→引导行；空表→空态（去掉旧 #+下划线假变换）
     var html;
     if (!cloudMode) html = '<div style="display:flex;align-items:center;gap:8px;padding:6px 0"><span class="label-sm" style="color:var(--color-outline)">' + (T('hub.discovery.guest') || "Log in to explore topics and channels") + '</span></div>';
-    else if (!cloudTopics.length) html = '<div style="display:flex;align-items:center;gap:8px;padding:6px 0"><span class="label-sm" style="color:var(--color-outline)">' + (T('hub.discovery.emptyTopics') || "No topics yet") + '</span></div>';
-    else html = cloudTopics.slice().sort(function (a, b) { return (Number(b.memberCount) || 0) - (Number(a.memberCount) || 0); }).slice(0, 5).map(function(t) {
+    else if (!trendingTopics) html = '';
+    else if (!trendingTopics.length) html = '<div style="display:flex;align-items:center;gap:8px;padding:6px 0"><span class="label-sm" style="color:var(--color-outline)">' + (T('hub.discovery.emptyTopics') || "No topics yet") + '</span></div>';
+    else html = trendingTopics.slice().sort(function (a, b) { return (Number(b.memberCount) || 0) - (Number(a.memberCount) || 0); }).slice(0, 5).map(function(t) {
       return '<div style="display:flex;align-items:center;gap:8px;padding:6px 0">' +
         '<span class="material-symbols-outlined" style="font-size:18px;color:var(--color-primary)">tag</span>' +
         '<span style="flex:1;font-size:var(--fs-label-md);font-weight:500">' + escapeHtml(t.name) + '</span>' +
@@ -3880,7 +3917,9 @@ html[data-accent="mono"] .settings-menu-item.active { background: rgba(118, 117,
       currentTab = e.target.dataset.tab;
       document.querySelectorAll('#communitySubnav .subnav-pill').forEach(function(b) { b.classList.remove('active'); });
       e.target.classList.add('active');
+      MN_SourceArea.reset('feedRetryStatus');
       renderFeed();
+      if (cloudMode && !feedReady[currentTab]) MN_SourceArea.load('feedRetryStatus', currentTab);
     }
   });
 
@@ -3895,14 +3934,23 @@ html[data-accent="mono"] .settings-menu-item.active { background: rgba(118, 117,
       currentDiscoveryTab = e.target.dataset.dtab;
       document.querySelectorAll('#discoveryTabs .subnav-pill').forEach(function(b) { b.classList.remove('active'); });
       e.target.classList.add('active');
+      MN_SourceArea.reset('discoveryRetryStatus');
       renderDiscovery();
+      if (cloudMode && currentDiscoveryTab === 'topics' && !discoveryTopics) MN_SourceArea.load('discoveryRetryStatus');
     }
   });
 
-  window.MN_SOURCE_RETRY = function () {
-    if (cloudMode) { refreshCloudFeed(); return; }
-    renderFeed(); renderDiscovery(); renderTrending();
-  };
+  MN_SourceArea.register('feedRetryStatus', readFeed);
+  MN_SourceArea.register('discoveryRetryStatus', async function () {
+    var result = await readList('/social/topics');
+    if (!result.ok || !Array.isArray(result.data?.topics)) return;
+    return function () { discoveryTopics = result.data.topics; renderDiscovery(); };
+  });
+  MN_SourceArea.register('trendingRetryStatus', async function () {
+    var result = await readList('/social/topics');
+    if (!result.ok || !Array.isArray(result.data?.topics)) return;
+    return function () { trendingTopics = result.data.topics; renderTrending(); };
+  });
   cloudMode = isHubAuthed(); // v0.2.58.24 同步登录门：登录态立即真数据（零引导卡闪帧）、访客立即引导卡（零 API）
   renderFeed();
   renderDiscovery();

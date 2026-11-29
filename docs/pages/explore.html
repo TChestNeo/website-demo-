@@ -2155,7 +2155,8 @@ html[data-accent="mono"] .settings-menu-item.active { background: rgba(118, 117,
     width: auto; min-width: 264px; max-width: calc(100% - 28px);
     border-radius: 999px;
     padding: 0 6px;
-    background: var(--color-surface-container-lowest, #ffffff);
+    background: var(--color-surface-container-lowest, #ffffff);
+
     box-shadow: 0 10px 36px rgba(20, 20, 40, 0.18), inset 0 0.5px 0 rgba(255, 255, 255, 0.65);
   }
   :root[data-theme="dark"] .mobile-bottom-nav {
@@ -2631,8 +2632,8 @@ html[data-accent="mono"][data-theme="dark"] .world-code-chip {
 
     <!-- 建议文章（未搜索态，25 篇） -->
     <div id="mnSuggestBlock">
-      <div class="mn-result-head" id="mnSuggestHead"><span class="material-symbols-outlined">auto_awesome</span><span data-i18n="ex.ui.suggested">Suggested articles</span></div>
-      <div class="mn-result-grid" id="mnSuggestGrid" data-mn-source-area data-mn-source-label="Suggested articles"><div class="mn-source-state" data-mn-source-state="loading" role="status" aria-live="polite"><span class="mn-source-spinner" aria-hidden="true"></span><span>Loading…</span></div></div>
+      <div class="mn-source-heading"><div class="mn-result-head" id="mnSuggestHead"><span class="material-symbols-outlined">auto_awesome</span><span data-i18n="ex.ui.suggested">Suggested articles</span></div><span data-mn-source-actions="mnSuggestGrid"></span></div>
+      <div class="mn-result-grid" id="mnSuggestGrid"></div>
     </div>
 
     <!-- chips（未搜索态）：热门搜索词 / 搜索历史 / 按国家 / 话题标签 -->
@@ -2999,7 +3000,8 @@ html[data-accent="mono"][data-theme="dark"] .world-code-chip {
 <script src="../assets/js/liquid-glass.js"></script>
 <script src="../assets/js/pricing.js"></script>
 <script src="../assets/js/subnav.js"></script>
-<script src="../assets/js/source-area-state.js"></script>
+<link rel="stylesheet" href="../assets/css/source-area-state.css">
+<script src="../assets/js/source-area-state.js?v=2"></script>
 <script>
   // v0.2.54.0 i18n：惰性 T(key)——本 script 先于 i18n.js（body 尾部）执行，必须运行时取值
   function T(k) { return (window.MN_I18N && window.MN_I18N.t(k)) || null; }
@@ -3441,6 +3443,8 @@ html[data-accent="mono"][data-theme="dark"] .world-code-chip {
     if (window.SlatiTilt) SlatiTilt.init(document.querySelectorAll('#mnSearchNationGrid .tilt-container'));
   }
   function mnRenderSuggestions() {
+    var phase = MN_SourceArea.phase('mnSuggestGrid');
+    if (phase === 'loading' || phase === 'error') return;
     var g = document.getElementById('mnSuggestGrid');
     if (!g) return;
     g.classList.add('mn-as-list'); // v0.2.59.28.4 长条行模式
@@ -3465,7 +3469,14 @@ html[data-accent="mono"][data-theme="dark"] .world-code-chip {
     if (window.SlatiTilt) SlatiTilt.init(document.querySelectorAll('#dyGrid .tilt-container'));
   }
 
-  window.MN_SOURCE_RETRY = function () { fetchExploreData(); };
+  MN_SourceArea.register('mnSuggestGrid', async function () {
+    var result = await MN_SourceArea.read('/articles');
+    if (!result.ok || !Array.isArray(result.data?.articles)) return;
+    return function () {
+      articles = result.data.articles.filter(function (article) { return article.status === 'published'; });
+      dyRender(); dyFillProfile(); mnRenderSuggestions();
+    };
+  });
   function fetchExploreData() {
     if (window.MN_API && window.MN_API.get) {
       window.MN_API.get('/social/nations').then(function (nr) {
@@ -3483,11 +3494,7 @@ html[data-accent="mono"][data-theme="dark"] .world-code-chip {
         topics = (tr && tr.ok && tr.data && Array.isArray(tr.data.topics)) ? tr.data.topics : [];
         dyRender(); dyFillProfile(); mnRenderChips();
       });
-      window.MN_API.get('/articles').then(function (ar) {
-        var list = (ar && ar.ok && ar.data && Array.isArray(ar.data.articles)) ? ar.data.articles : [];
-        articles = list.filter(function (a) { return a.status === 'published'; });
-        dyRender(); dyFillProfile(); mnRenderSuggestions();
-      });
+      MN_SourceArea.load('mnSuggestGrid');
     } else {
       dyRender(); dyFillProfile(); mnRenderChips(); mnRenderSuggestions();
     }
@@ -3501,7 +3508,6 @@ html[data-accent="mono"][data-theme="dark"] .world-code-chip {
 
   // v0.2.59.28.3：dyRender/dyFillProfile 已无目标 DOM（抖音主页区移除），仅留守卫；页面由搜索页接管
   mnRenderChips();
-  mnRenderSuggestions();
   fetchExploreData();
   window.addEventListener('mn:world-sync', function () { refreshWorldRecords([], false); });
 

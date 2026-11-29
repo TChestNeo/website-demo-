@@ -1,146 +1,132 @@
 'use strict';
-/* v0.2.62.14 — source-page live-area state guard.
- * Prevents silent blank right/content regions while a page is reloaded after
- * browser history return, on slow networks or when restored from BFCache.
- * No location.reload, no referrer URL trust. */
 (function () {
-  'use strict';
   if (window.MN_SourceArea) return;
-  var AREA_SEL = '[data-mn-source-area]';
-  var LOADING = '<div class="mn-source-state" data-mn-source-state="loading" role="status" aria-live="polite">' +
-    '<span class="mn-source-spinner" aria-hidden="true"></span><span>Loading…</span></div>';
-  var ERROR = '<div class="mn-source-state" data-mn-source-state="error" role="alert">' +
-    '<span>Content could not load.</span><button type="button" data-mn-source-retry>Retry</button></div>';
-  var areas = [];
-  var retrying = false;
+  const areas = new Map();
+  const copy = {
+    en: ['Retry', 'Loading…', 'Content could not load.'],
+    zh: ['重试', '加载中…', '内容加载失败。'],
+    'zh-Hant': ['重試', '載入中…', '內容載入失敗。'],
+    ms: ['Cuba lagi', 'Sedang memuatkan…', 'Kandungan gagal dimuatkan.'],
+    id: ['Coba lagi', 'Memuat…', 'Konten gagal dimuat.'],
+    de: ['Erneut versuchen', 'Wird geladen…', 'Der Inhalt konnte nicht geladen werden.'],
+    fr: ['Réessayer', 'Chargement…', 'Le contenu n’a pas pu être chargé.'],
+    es: ['Reintentar', 'Cargando…', 'No se pudo cargar el contenido.'],
+    pt: ['Tentar novamente', 'Carregando…', 'Não foi possível carregar o conteúdo.'],
+    ru: ['Повторить', 'Загрузка…', 'Не удалось загрузить содержимое.'],
+    th: ['ลองอีกครั้ง', 'กำลังโหลด…', 'โหลดเนื้อหาไม่สำเร็จ'],
+    vi: ['Thử lại', 'Đang tải…', 'Không thể tải nội dung.']
+  };
 
-  function injectCss() {
-    if (document.getElementById('mn-source-state-css')) return;
-    var s = document.createElement('style');
-    s.id = 'mn-source-state-css';
-    s.textContent = '.mn-source-state{display:flex;align-items:center;justify-content:center;gap:8px;' +
-      'min-height:44px;padding:12px;border-radius:12px;background:rgba(70,72,212,.06);' +
-      'color:var(--color-on-surface-variant,#5b616b);font-size:12px;line-height:1.4}' +
-      '.mn-source-state[data-mn-source-state="error"]{flex-wrap:wrap;background:rgba(186,26,26,.07);color:var(--color-error,#ba1a1a)}' +
-      '.mn-source-spinner{width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:mn-source-spin .7s linear infinite}' +
-      '[data-mn-source-retry]{border:1px solid currentColor;border-radius:999px;background:transparent;color:inherit;' +
-      'font:inherit;padding:4px 10px;cursor:pointer}' +
-      '@keyframes mn-source-spin{to{transform:rotate(360deg)}}' +
-      '@media (prefers-reduced-motion:reduce){.mn-source-spinner{animation:none}}' +
-      'body.pre-stagger .mn-source-state,body.pre-stagger .card:has(.mn-source-state){opacity:1!important;visibility:visible!important}';
-    (document.head || document.documentElement).appendChild(s);
+  function translate(area) {
+    const lang = document.documentElement.lang;
+    const [retry, loading, error] = copy[lang] || copy[lang.split('-')[0]] || copy.en;
+    const busy = area.phase === 'loading';
+    area.button.title = busy ? loading : retry;
+    area.button.setAttribute('aria-label', busy ? loading : retry);
+    area.caption.textContent = busy ? loading : retry;
+    area.message.textContent = busy ? loading : error;
   }
-  function areaOf(el) { for (var i = 0; i < areas.length; i++) if (areas[i].el === el) return areas[i]; return null; }
-  function setLoading(a) {
-    if (!a || !a.el) return;
-    a.el.innerHTML = LOADING;
-    a.el.setAttribute('aria-busy', 'true');
-    if (a.timer) clearTimeout(a.timer);
-    a.timer = setTimeout(function () {
-      if (a.el && a.el.getAttribute('aria-busy') === 'true') setError(a);
-    }, 7000);
+
+  function setPhase(area, phase, retryInProgress = false) {
+    area.phase = phase;
+    const busy = phase === 'loading';
+    const failed = phase === 'error';
+    if (busy) area.host.setAttribute('aria-busy', 'true');
+    else area.host.removeAttribute('aria-busy');
+    area.button.hidden = !failed && !retryInProgress;
+    area.button.disabled = busy;
+    const status = area.status;
+    if (busy || failed) {
+      status.dataset.mnSourceState = phase;
+      if (!status.isConnected) area.host.prepend(status);
+    } else status.remove();
+    translate(area);
   }
-  function setError(a) {
-    if (!a || !a.el) return;
-    if (a.timer) { clearTimeout(a.timer); a.timer = null; }
-    a.el.removeAttribute('aria-busy');
-    a.el.innerHTML = ERROR;
+
+  function register(id, request) {
+    const host = document.getElementById(id);
+    const actions = document.querySelector(`[data-mn-source-actions="${CSS.escape(id)}"]`);
+    if (!host || !actions || areas.has(id)) return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'mn-source-action';
+    button.setAttribute('aria-controls', id);
+    button.innerHTML = '<span class="material-symbols-outlined mn-source-retry-icon" aria-hidden="true">refresh</span>' +
+      '<span class="mn-source-spinner" aria-hidden="true"></span><span class="mn-source-caption"></span>';
+    const status = document.createElement('div');
+    status.className = 'mn-source-state';
+    status.setAttribute('role', 'status');
+    status.innerHTML = '<span class="mn-source-spinner" aria-hidden="true"></span><span></span>';
+    const area = { host, request, button, status, caption: button.lastElementChild, message: status.lastElementChild,
+      key: '', phase: 'idle', run: null };
+    host.querySelector(':scope > [data-mn-source-state]')?.remove();
+    areas.set(id, area);
+    actions.append(button);
+    button.addEventListener('click', event => {
+      event.stopPropagation();
+      load(id, area.key);
+    });
+    setPhase(area, 'idle');
   }
-  function clearTimer(a) {
-    if (a.timer) { clearTimeout(a.timer); a.timer = null; }
-    if (a.el) a.el.removeAttribute('aria-busy');
-    ensureEmptyRetry(a);
+
+  function load(id, key = '') {
+    const area = areas.get(id);
+    if (!area) return Promise.resolve(false);
+    if (area.run && area.key === key) return area.run;
+    const retryInProgress = area.phase === 'error' && area.key === key;
+    area.key = key;
+    setPhase(area, 'loading', retryInProgress);
+    let timer;
+    const timeout = new Promise(resolve => { timer = setTimeout(resolve, 10000); });
+    const run = Promise.race([timeout, Promise.resolve().then(() => area.request(key))]).then(render => {
+      if (area.run !== run) return false;
+      if (typeof render !== 'function') throw new Error('Content was unavailable');
+      setPhase(area, 'ready');
+      render();
+      return true;
+    }).catch(() => {
+      if (area.run === run) setPhase(area, 'error');
+      return false;
+    }).finally(() => {
+      clearTimeout(timer);
+      if (area.run === run) area.run = null;
+    });
+    area.run = run;
+    return run;
   }
-  function ensureEmptyRetry(a) {
-    if (!a || !a.el) return;
-    if (a.el.querySelector('[data-mn-source-state]') || a.el.querySelector('[data-mn-source-retry]')) return;
-    var txt = (a.el.innerText || '').replace(/\s+/g, ' ').trim();
-    var emptyish = a.el.querySelector('.dy-empty') || /暂无|还没有|没有|no .*yet|empty/i.test(txt);
-    if (!emptyish) return;
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.setAttribute('data-mn-source-retry', '');
-    b.textContent = 'Retry';
-    a.el.appendChild(b);
-  }
-  function retry(a) {
-    if (retrying || !a || !a.el) return;
-    retrying = true;
-    setLoading(a);
-    try {
-      var fn = window.MN_SOURCE_RETRY;
-      var p = typeof fn === 'function' ? fn() : null;
-      if (p && typeof p.then === 'function') p.finally(function () { retrying = false; });
-      else setTimeout(function () { retrying = false; }, 0);
-    } catch (e) { retrying = false; setError(a); }
-  }
-  function observe(a) {
-    if (!a.el || !window.MutationObserver) return;
-    a.observer = new MutationObserver(function () {
-      if (!a.el) return;
-      if (a.el.querySelector('[data-mn-source-state="loading"]')) return;
-      if (a.el.children.length > 0) clearTimer(a);    });
-    a.observer.observe(a.el, { childList: true });
-  }
-  function init() {
-    injectCss();
-    var els = document.querySelectorAll(AREA_SEL);
-    for (var i = 0; i < els.length; i++) {
-      var el = els[i];
-      var a = { el: el, timer: null, observer: null };
-      areas.push(a);
-      if (!el.children.length || el.querySelector('[data-mn-source-state="loading"]')) setLoading(a);
-      else ensureEmptyRetry(a);
-      observe(a);
+
+  function reset(id) {
+    const area = areas.get(id);
+    if (area) {
+      area.run = null;
+      setPhase(area, 'idle');
     }
   }
-  function onPageShow(e) {
-    if (!e || !e.persisted) return;
-    // A BFCache restore does not rerun page boot; un-hide the shell and recover
-    // only areas that are still empty/loading. Existing content is cache-first.
-    document.body.classList.remove('pre-stagger');
-    for (var i = 0; i < areas.length; i++) {
-      var a = areas[i];
-      if (!a.el || a.el.children.length === 0 || a.el.querySelector('[data-mn-source-state="loading"]')) {
-        retry(a);
-        break;
-      }
+
+  function fail(id, key = '') {
+    const area = areas.get(id);
+    if (area) {
+      area.key = key;
+      area.run = null;
+      setPhase(area, 'error');
     }
   }
-  document.addEventListener('click', function (e) {
-    var b = e.target && e.target.closest ? e.target.closest('[data-mn-source-retry]') : null;
-    if (!b) return;
-    var host = b.closest(AREA_SEL);
-    var a = areaOf(host);
-    if (a) retry(a);
+
+  function read(path) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 9000);
+    return Promise.resolve().then(() => MN_API.request(path, { signal: controller.signal }))
+      .catch(() => ({ ok: false, networkError: true }))
+      .finally(() => clearTimeout(timer));
+  }
+
+  new MutationObserver(() => areas.forEach(translate)).observe(document.documentElement, {
+    attributes: true, attributeFilter: ['lang']
   });
-  window.addEventListener('pageshow', onPageShow);
-  // Fail fast on network/API errors: an empty fallback is not enough when the
-  // right/content area has no real data; expose a retry affordance instead.
-  function failAreas() {
-    setTimeout(function () {
-      for (var i = 0; i < areas.length; i++) {
-        var a = areas[i];
-        if (!a.el) continue;
-        var txt = (a.el.innerText || '').replace(/\s+/g, ' ').trim();
-        if (a.el.getAttribute('aria-busy') === 'true' || txt.length < 80) setError(a);
-      }
-    }, 500);
-  }
-  if (window.fetch) {
-    var origFetch = window.fetch;
-    window.fetch = function () {
-      var p = origFetch.apply(this, arguments);
-      return p.then(function (res) {
-        if (res && res.status >= 400) failAreas();
-        return res;
-      }, function (err) {
-        failAreas();
-        throw err;
-      });
-    };
-  }
-  window.MN_SourceArea = { init: init, retry: retry, setError: setError, debug: function () { return areas.map(function (a) { return { id: a.el && a.el.id, children: a.el && a.el.children.length, observer: !!a.observer, timer: !!a.timer, text: (a.el && a.el.innerText || '').slice(0, 40) }; }); } };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-  else init();
+  window.addEventListener('pageshow', event => {
+    if (!event.persisted) return;
+    document.body.classList.remove('pre-stagger');
+    for (const [id, area] of areas) if (area.phase === 'loading' && !area.run) load(id, area.key);
+  });
+  window.MN_SourceArea = { register, load, reset, fail, read, phase: id => areas.get(id)?.phase };
 })();

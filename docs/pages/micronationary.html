@@ -7879,8 +7879,8 @@ html[data-accent="mono"] .settings-menu-item.active { background: rgba(118, 117,
     <div class="fc-split-grid" style="gap:var(--space-md)">
       <!-- Featured nation -->
       <div class="card tilt-container" style="padding:var(--space-lg)">
-        <span class="badge badge-warning" style="margin-bottom:8px" data-i18n="ov.featuredBadge">⭐ Featured World</span>
-        <div id="featuredNation" data-mn-source-area data-mn-source-label="Featured world"><div class="mn-source-state" data-mn-source-state="loading" role="status" aria-live="polite"><span class="mn-source-spinner" aria-hidden="true"></span><span>Loading…</span></div></div>
+        <div class="mn-source-heading" data-mn-source-card><span class="badge badge-warning" style="margin-bottom:8px" data-i18n="ov.featuredBadge">⭐ Featured World</span><span data-mn-source-actions="featuredNation"></span></div>
+        <div id="featuredNation"></div>
       </div>
 
       <!-- Premium Card -->
@@ -7901,8 +7901,8 @@ html[data-accent="mono"] .settings-menu-item.active { background: rgba(118, 117,
       </div>
       <!-- Recent contributions -->
       <div class="card" style="padding:var(--space-md)">
-        <h3 class="label-md" style="margin-bottom:var(--space-sm)" data-i18n="ov.recent">Recent Contributions</h3>
-        <div id="recentContribs" data-mn-source-area data-mn-source-label="Recent contributions" style="display:flex;flex-direction:column;gap:8px"><div class="mn-source-state" data-mn-source-state="loading" role="status" aria-live="polite"><span class="mn-source-spinner" aria-hidden="true"></span><span>Loading…</span></div></div>
+        <div class="mn-source-heading"><h3 class="label-md" style="margin-bottom:var(--space-sm)" data-i18n="ov.recent">Recent Contributions</h3><span data-mn-source-actions="recentContribs"></span></div>
+        <div id="recentContribs" style="display:flex;flex-direction:column;gap:8px"></div>
       </div>
     </div>
   
@@ -7964,8 +7964,8 @@ html[data-accent="mono"] .settings-menu-item.active { background: rgba(118, 117,
 
     <!-- 建议文章（未搜索态，25 篇） -->
     <div id="mnSuggestBlock">
-      <div class="mn-result-head" id="mnSuggestHead"><span class="material-symbols-outlined" aria-hidden="true">update</span><span data-i18n="library.updated">Latest articles</span></div>
-      <div class="mn-result-grid" id="mnSuggestGrid" data-mn-source-area data-mn-source-label="Explore results"></div>
+      <div class="mn-source-heading"><div class="mn-result-head" id="mnSuggestHead"><span class="material-symbols-outlined" aria-hidden="true">update</span><span data-i18n="library.updated">Latest articles</span></div><span data-mn-source-actions="mnSuggestGrid"></span></div>
+      <div class="mn-result-grid" id="mnSuggestGrid"></div>
     </div>
 
     <section class="mn-library-contribute mn-library-idle" aria-labelledby="mnLibraryContribute">
@@ -8333,13 +8333,23 @@ html[data-accent="mono"] .settings-menu-item.active { background: rgba(118, 117,
 <script src="../assets/i18n/overview.i18n.js"></script>
 <script src="../assets/i18n/explore.i18n.js"></script>
 <script src="../assets/i18n/guidelines.i18n.js"></script>
-<script src="../assets/js/source-area-state.js"></script>
+<link rel="stylesheet" href="../assets/css/source-area-state.css">
+<script src="../assets/js/source-area-state.js?v=2"></script>
 <script src="../assets/i18n/library-ux.i18n.js"></script>
 <script src="../assets/js/creation-flow-events.js" defer></script>
 <script>
   const mnDiscoveryReads = new Map();
   function mnDiscover(path) {
-    if (!mnDiscoveryReads.has(path)) mnDiscoveryReads.set(path, MN_API.get(path));
+    if (!mnDiscoveryReads.has(path)) {
+      var field = { '/articles': 'articles', '/social/topics': 'topics', '/social/nations': 'nations' }[path];
+      var read = MN_SourceArea.read(path).then(function (result) {
+        if ((!result.ok || (field && !Array.isArray(result.data?.[field]))) && mnDiscoveryReads.get(path) === read) {
+          mnDiscoveryReads.delete(path);
+        }
+        return result;
+      });
+      mnDiscoveryReads.set(path, read);
+    }
     return mnDiscoveryReads.get(path);
   }
 </script>
@@ -8429,8 +8439,7 @@ html[data-accent="mono"] .settings-menu-item.active { background: rgba(118, 117,
       var topicCount = (rs[1].ok && rs[1].data && Array.isArray(rs[1].data.topics)) ? rs[1].data.topics.length : null;
       var natList = (rs[2].ok && rs[2].data && Array.isArray(rs[2].data.nations)) ? rs[2].data.nations : null;
       renderStats(kpi, topicCount, natList?.length);
-      if (natList && natList.length) renderFeatured(natList[0]);
-      else document.getElementById('featuredNation').innerHTML = mnLocalizedSpan('library.noPublicWorlds', 'No public worlds to show yet');
+
     });
   }
 
@@ -8460,17 +8469,27 @@ html[data-accent="mono"] .settings-menu-item.active { background: rgba(118, 117,
     }
     box.innerHTML = ovContribList.map(ovContribRow).join('');
   }
-  function loadOvContribs() {
-    if (!window.MN_API) { renderContribs(); return; }
-    mnDiscover('/articles').then(function (res) {
-      if (!res || !res.ok || !res.data || !Array.isArray(res.data.articles)) { renderContribs(); return; }
-      ovContribList = res.data.articles.filter(function (a) { return a.status === 'published'; }).slice(0, 6);
+  MN_SourceArea.register('recentContribs', async function () {
+    var result = await mnDiscover('/articles');
+    if (!result.ok || !Array.isArray(result.data?.articles)) return;
+    return function () {
+      ovContribList = result.data.articles.filter(function (article) { return article.status === 'published'; }).slice(0, 6);
       renderContribs();
-    });
-  }
-  renderContribs();
-  document.addEventListener('mn-library-overview', function () { loadReal(); loadOvContribs(); }, { once: true });
-  window.MN_SOURCE_RETRY = function () { loadReal(); loadOvContribs(); if (typeof fetchExploreData === 'function') fetchExploreData(); };
+    };
+  });
+  MN_SourceArea.register('featuredNation', async function () {
+    var result = await mnDiscover('/social/nations');
+    if (!result.ok || !Array.isArray(result.data?.nations)) return;
+    return function () {
+      if (result.data.nations.length) renderFeatured(result.data.nations[0]);
+      else document.getElementById('featuredNation').innerHTML = mnLocalizedSpan('library.noPublicWorlds', 'No public worlds to show yet');
+    };
+  });
+  document.addEventListener('mn-library-overview', function () {
+    loadReal();
+    MN_SourceArea.load('recentContribs');
+    MN_SourceArea.load('featuredNation');
+  }, { once: true });
 
   if (window.SlatiTilt) SlatiTilt.init(document.querySelectorAll('.tilt-container'));
 </script>
@@ -8765,8 +8784,7 @@ html[data-accent="mono"] .settings-menu-item.active { background: rgba(118, 117,
       filterNations(q);
       exDoSearch(q);
     } else if (mnFilter === 'all') {
-      mnBrowseKind = null;
-      mnRenderSuggestions();
+      showLibraryView('suggestions', false);
     } else {
       window.mnShowBrowse(mnFilter, false);
     }
@@ -8787,20 +8805,15 @@ html[data-accent="mono"] .settings-menu-item.active { background: rgba(118, 117,
     window.mnShowBrowse(tab);
   };
   // v0.2.59.28.3/28.4 浏览瓷贴落点 = 建议区（抖音主页区已移除；全部国家/文章/话题 = 原本的列表样式）
-  window.mnShowBrowse = function (kind, scroll) {
+  function renderBrowse(kind) {
     var g = document.getElementById('mnSuggestGrid');
-    var head = document.getElementById('mnSuggestHead');
     if (!g) return;
-    mnBrowseKind = kind;
     g.classList.add('mn-as-list');
     g.classList.remove('dy-grid-search');
     var html = '';
-    var label = mnLocalizedSpan('library.worlds', 'Worlds & nations'), icon = 'public';
     if (kind === 'articles') {
-      label = mnLocalizedSpan('library.articles', 'Articles'); icon = 'article';
       html = articles.length ? articles.slice(0, 25).map(articleRow).join('') : '<div class="mn-library-empty">' + mnLocalizedSpan('library.noArticles', 'No published articles yet') + '</div>';
     } else if (kind === 'topics') {
-      label = mnLocalizedSpan('library.topics', 'Topics'); icon = 'tag';
       html = topics.length ? topics.map(topicRow).join('') : '<div class="mn-library-empty">' + mnLocalizedSpan('library.noTopics', 'No topics yet') + '</div>';
     } else {
       g.classList.remove('mn-as-list');
@@ -8808,7 +8821,6 @@ html[data-accent="mono"] .settings-menu-item.active { background: rgba(118, 117,
       html = allNations.length ? allNations.map(searchCard).join('') : '<div class="mn-library-empty">' + mnLocalizedSpan('library.noWorlds', 'No matching worlds or nations') + '</div>';
     }
     g.innerHTML = html;
-    if (head) head.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">' + icon + '</span>' + label;
     [].slice.call(g.querySelectorAll('.mn-glass-row[data-topic]')).forEach(function (el) {
       el.addEventListener('click', function () {
         var name = el.getAttribute('data-topic');
@@ -8816,8 +8828,23 @@ html[data-accent="mono"] .settings-menu-item.active { background: rgba(118, 117,
       });
     });
     if (window.SlatiTilt) SlatiTilt.init(document.querySelectorAll('#mnSuggestGrid .tilt-container'));
-    var b = document.getElementById('mnSuggestBlock');
-    if (b && scroll !== false) b.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
+  }
+  function showLibraryView(kind, scroll) {
+    var previous = mnBrowseKind || 'suggestions';
+    mnBrowseKind = kind === 'suggestions' ? null : kind;
+    if (previous !== kind) document.getElementById('mnSuggestGrid').replaceChildren();
+    var title = {
+      suggestions: ['update', 'library.updated', 'Latest articles'],
+      articles: ['article', 'library.articles', 'Articles'],
+      topics: ['tag', 'library.topics', 'Topics'],
+      works: ['public', 'library.worlds', 'Worlds & nations']
+    }[kind];
+    document.getElementById('mnSuggestHead').innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">' + title[0] + '</span>' + mnLocalizedSpan(title[1], title[2]);
+    MN_SourceArea.load('mnSuggestGrid', kind);
+    if (scroll !== false) document.getElementById('mnSuggestBlock').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
+  }
+  window.mnShowBrowse = function (kind, scroll) {
+    showLibraryView(kind === 'articles' || kind === 'topics' ? kind : 'works', scroll);
   };
   function mnPushHistory(term) {
     try {
@@ -8917,20 +8944,14 @@ html[data-accent="mono"] .settings-menu-item.active { background: rgba(118, 117,
         dyRender(); dyFillProfile(); mnRenderChips();
         var q = document.getElementById('exSearchInput').value.trim();
         if (q) filterNations(q);
-        if (mnBrowseKind === 'worlds') window.mnShowBrowse(mnBrowseKind, false);
+
       });
       mnDiscover('/social/topics').then(function (tr) {
         topics = (tr && tr.ok && tr.data && Array.isArray(tr.data.topics)) ? tr.data.topics : [];
         dyRender(); dyFillProfile(); mnRenderChips();
-        if (mnBrowseKind === 'topics') window.mnShowBrowse(mnBrowseKind, false);
+
       });
-      mnDiscover('/articles').then(function (ar) {
-        var list = (ar && ar.ok && ar.data && Array.isArray(ar.data.articles)) ? ar.data.articles : [];
-        articles = list.filter(function (a) { return a.status === 'published'; });
-        dyRender(); dyFillProfile();
-        if (!mnBrowseKind) mnRenderSuggestions();
-        else if (mnBrowseKind === 'articles') window.mnShowBrowse(mnBrowseKind, false);
-      });
+      MN_SourceArea.load('mnSuggestGrid', 'suggestions');
     } else {
       dyRender(); dyFillProfile(); mnRenderChips(); mnRenderSuggestions();
     }
@@ -8944,7 +8965,22 @@ html[data-accent="mono"] .settings-menu-item.active { background: rgba(118, 117,
 
   // v0.2.59.28.3：dyRender/dyFillProfile 已无目标 DOM（抖音主页区移除），仅留守卫；页面由搜索页接管
   mnRenderChips();
-  mnRenderSuggestions();
+  MN_SourceArea.register('mnSuggestGrid', async function (kind) {
+    var field = kind === 'topics' ? 'topics' : kind === 'works' ? 'nations' : 'articles';
+    var result = await mnDiscover(field === 'articles' ? '/articles' : '/social/' + field);
+    if (!result.ok || !Array.isArray(result.data?.[field])) return;
+    return function () {
+      if (field === 'topics') topics = result.data.topics;
+      else if (field === 'nations') {
+        nations = result.data.nations;
+        allNations = nations;
+        filteredNations = nations.slice();
+      } else articles = result.data.articles.filter(function (article) { return article.status === 'published'; });
+      dyRender(); dyFillProfile();
+      if (kind === 'suggestions') mnRenderSuggestions();
+      else renderBrowse(kind);
+    };
+  });
   fetchExploreData();
 
   // v0.2.56.1 文章搜索（用户「我在 explore.html 搜索都搜索不到」——本页搜索此前只筛世界；
