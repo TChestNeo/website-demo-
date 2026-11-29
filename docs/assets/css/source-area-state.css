@@ -31,7 +31,7 @@
   color: var(--color-on-surface, #171820);
 }
 .mn-source-action:focus-visible { outline: 2px solid var(--color-primary, #4648d4); outline-offset: 2px; }
-.mn-source-retry-icon { font-size: 19px; }
+.mn-source-retry-icon { flex: none; width: 18px; height: 18px; }
 .mn-source-action:enabled .mn-source-spinner,
 .mn-source-action:disabled .mn-source-retry-icon,
 [data-mn-source-state="error"] .mn-source-spinner,

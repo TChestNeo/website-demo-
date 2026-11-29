@@ -51,7 +51,8 @@
     button.type = 'button';
     button.className = 'mn-source-action';
     button.setAttribute('aria-controls', id);
-    button.innerHTML = '<span class="material-symbols-outlined mn-source-retry-icon" aria-hidden="true">refresh</span>' +
+    button.innerHTML = '<svg class="mn-source-retry-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
+      '<path d="M20 4v6h-6M19.4 9a8 8 0 1 0 .3 5"/></svg>' +
       '<span class="mn-source-spinner" aria-hidden="true"></span><span class="mn-source-caption"></span>';
     const status = document.createElement('div');
     status.className = 'mn-source-state';
